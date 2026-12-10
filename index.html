@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kana, again</title>
+<meta name="claude:search" content="A Japanese kana trainer for relearning hiragana and katakana. Drill single characters by typing their sounds or picking them by sound, then read real words and short sentences against the clock to build reading speed. A gojūon chart shows which kana are fluent, shaky or new and chooses what you practise. Similar to a kana flashcard or spaced-repetition drill app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  calm, focused study tool: sparse, exact, quick feedback
+   IDEA   genkō yōshi, the squared manuscript paper Japanese children learn kana on
+   PICTURE the kana sitting large in a single manuscript square with its guide cross
+   COLOUR ai-zome indigo band, white paper, vermilion (shu) grid lines and accent
+   TYPE   Klee One pen kana (switchable to print or mincho), Zen Kaku Gothic New for UI
+   LAYOUT indigo band with tabs; square card left, answer column right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1220);--ink:light-dark(#141726,#e8eaf3);--mute:light-dark(#5b6074,#9ca2b8);--line:light-dark(#e2e4ee,#2a2f48);--soft:light-dark(#f3f4fa,#171b2d);--ai:light-dark(#1f2c6b,#161e4c);--ai2:light-dark(#2f3f8f,#8fa2ff);--shu:light-dark(#d93a26,#ff6b55);--grid:light-dark(#f2c4bc,#5a302b);--le:light-dark(#e4e8fb,#232a4d);--wk:light-dark(#fbe0dc,#4a221e);--fl:light-dark(#2f3f8f,#8fa2ff);--fli:light-dark(#fff,#0f1220);--kf:"Klee One"}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--ai2);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+.k{font-family:var(--kf),"Zen Kaku Gothic New",serif;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ai);color:#fff;padding-top:22px}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;justify-content:space-between}
+.top h1{margin:0;font-size:34px;line-height:1.05;font-weight:700}
+.top p{margin:6px 0 0;color:#c9d0f2;font-size:15px}
+.tabs{display:flex;gap:4px;margin-top:14px}
+.tabs button{background:none;border:0;color:#c9d0f2;min-height:46px;padding:0 16px;border-bottom:3px solid transparent;font-weight:500}
+.tabs button.on{color:#fff;border-bottom-color:var(--shu)}
+.prefs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:10px;font-size:14px;color:#c9d0f2}
+.prefs .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
+.prefs .seg button{color:#c9d0f2}.prefs .seg button.on{background:#fff;color:#1f2c6b}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div>
+   <h1>Kana, again</h1>
+   <p>Relearn the characters, then read real Japanese faster.</p>
+   <nav class="tabs" aria-label="Sections">
+    <button data-tab="drill">Drill</button><button data-tab="read">Read</button><button data-tab="chart">Chart</button>
+   </nav>
+  </div>
+  <div class="prefs">
+   <span>Lettering</span>
+   <div class="seg" data-p="font"><button data-v="pen">Pen</button><button data-v="print">Print</button><button data-v="mincho">Mincho</button></div>
+   <div class="seg" data-p="audio"><button data-v="1">Sound on</button><button data-v="0">Off</button></div>
+   <select id="vSel" aria-label="Japanese voice" style="min-height:40px;max-width:200px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px"></select><button class="lnk" id="aTest" style="color:#fff">Test sound</button>
+   <span id="aud" role="status" style="color:#ffd6cf;font-size:13px;flex-basis:100%"></span>
+  </div>
+ </div>
+</header>
+
+<style>
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--soft);flex-wrap:wrap}
+.seg button{min-height:40px;padding:0 13px;border:0;background:none;border-radius:7px;color:var(--mute);white-space:nowrap}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:22px 0 18px}
+.bar .note{color:var(--mute);font-size:14px}
+.lnk{background:none;border:0;color:var(--ai2);text-decoration:underline;padding:10px 4px;min-height:44px}
+.panel{display:none;padding-bottom:56px}.panel.on{display:block}
+.stage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}}
+.sq{position:relative;aspect-ratio:1;width:100%;border:2px solid var(--shu);border-radius:3px;display:grid;place-items:center;background:linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat,var(--bg)}
+#dGlyph{font-size:min(200px,46vw);line-height:1}
+#dGlyph.rom{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:min(92px,22vw);background:var(--bg);padding:0 8px}
+#dGlyph.two{font-size:min(140px,32vw)}
+.spk{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--ai2)}
+.spk svg{width:22px;height:22px}
+.tb{height:4px;background:var(--line);border-radius:2px;margin-top:10px;overflow:hidden;max-width:320px}
+.tb i{display:block;height:100%;width:0;background:var(--shu)}
+.tb i.go{width:100%;transition:width 3s linear}
+.hint{margin:0 0 10px;color:var(--mute);font-size:15px}
+.ans{width:100%;font-size:26px;height:64px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-family:inherit}
+.ans:focus{outline:none;border-color:var(--ai2)}.ans.bad{border-color:var(--shu)}.ans.good{border-color:var(--ai2);background:var(--le)}
+.prev{min-height:44px;font-size:28px;margin-top:8px;color:var(--mute)}
+.fb{min-height:52px;font-size:18px;margin:6px 0 14px}.fb b{color:var(--shu)}.fb .k{font-size:24px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{position:relative;height:104px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font:600 56px/1 var(--kf),serif}
+.opt small{position:absolute;left:10px;top:8px;font:500 13px/1 "Zen Kaku Gothic New",sans-serif;color:var(--mute)}
+.opt.good{border-color:var(--ai2);background:var(--le)}.opt.bad{border-color:var(--shu);background:var(--wk)}
+.meta{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.meta strong{color:var(--ink);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:8px;background:var(--wk);font-size:14px}.chip .k{font-size:22px}
+</style>
+<main class="wrap">
+<section id="drill" class="panel">
+ <div class="bar">
+  <div class="seg" data-p="drill"><button data-v="type">Type the sound</button><button data-v="pick">Pick the kana</button></div>
+  <span class="note" id="dPool"></span>
+ </div>
+ <div class="stage">
+  <div>
+   <div class="sq"><div id="dGlyph" class="k">あ</div><button class="spk" id="dSay" aria-label="Play sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
+   <div class="tb"><i id="dTb"></i></div>
+  </div>
+  <div>
+   <p class="hint" id="dHint">Type how it sounds</p>
+   <div id="dType">
+    <input class="ans" id="dIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer in romaji" placeholder="romaji, e.g. shi">
+    <div class="prev k" id="dPrev" aria-live="polite"></div>
+   </div>
+   <div id="dPick" class="opts" hidden></div>
+   <div class="fb" id="dFb" aria-live="polite"></div>
+   <div class="meta" id="dStats"></div>
+   <div class="chips" id="dWeak"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.strip{display:flex;flex-wrap:wrap;padding-left:2px;margin-bottom:6px}
+.strip span{width:clamp(54px,12vw,78px);aspect-ratio:1;display:grid;place-items:center;font:600 clamp(34px,8vw,52px)/1 var(--kf),serif;border:2px solid var(--shu);margin:0 0 -2px -2px;background:linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat,var(--bg)}
+.strip span.miss{background-color:var(--wk)}
+.strip .msg{font:16px/1.5 "Zen Kaku Gothic New",sans-serif;color:var(--mute);border:0;width:auto;aspect-ratio:auto;background:none;max-width:520px}
+.rgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:20px}
+@media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--shu)}
+.big{font-size:40px;font-weight:700;line-height:1.05}.big small{font-size:15px;font-weight:400;color:var(--mute)}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.hist{list-style:none;margin:0;padding:0}.hist li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.hist .k{font-size:22px}.hist em{font-style:normal;color:var(--mute);margin-left:auto;white-space:nowrap}.hist .x{color:var(--shu)}
+#sText{font-size:clamp(26px,5vw,40px);line-height:1.75;word-spacing:.35em;margin:6px 0 16px;padding:18px 20px;border-left:4px solid var(--shu);background:var(--soft);border-radius:0 12px 12px 0}
+.btn{min-height:48px;padding:0 20px;border-radius:10px;border:2px solid var(--ai2);background:var(--ai2);color:var(--fli);font-weight:500}
+.btn.alt{background:none;color:var(--ink);border-color:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rev{font-size:17px;margin:0 0 14px}.rev .rm{color:var(--mute)}
+</style>
+<section id="read" class="panel">
+ <div class="bar">
+  <div class="seg" data-p="read"><button data-v="words">Words</button><button data-v="sent">Sentences</button></div>
+  <div class="seg" data-p="rsc"><button data-v="h">Hiragana</button><button data-v="k">Katakana</button><button data-v="mix">Both</button></div>
+  <label class="chk"><input type="checkbox" id="rOnly"> Only kana I've chosen in the Chart</label>
+ </div>
+ <div id="rWords">
+  <p class="hint">Type the reading of the whole word. Go for speed: each kana you get right counts toward your chart.</p>
+  <div class="strip" id="wStrip"></div>
+  <div class="rgrid">
+   <div>
+    <input class="ans" id="wIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Reading in romaji" placeholder="type the reading, Enter to reveal">
+    <div class="prev k" id="wPrev"></div>
+    <div class="fb" id="wFb" aria-live="polite"></div>
+   </div>
+   <div>
+    <div class="meters">
+     <div><div class="big" id="wNow">–</div><small class="note">kana/min, this session</small></div>
+     <div><div class="big" id="wBest">–</div><small class="note">your best</small></div>
+     <div><div class="big" id="wCount">0</div><small class="note">words read</small></div>
+    </div>
+    <ul class="hist" id="wHist"></ul>
+   </div>
+  </div>
+ </div>
+ <div id="rSent" hidden>
+  <p class="hint">Read the sentence in your head or aloud, then press Done (or Space). Spaces mark word breaks, as in children's books.</p>
+  <div id="sText" class="k"></div>
+  <div id="sRev" hidden>
+   <p class="rev"><span class="rm" id="sRom"></span><br><strong id="sEn"></strong><br><span class="note" id="sTime"></span></p>
+  </div>
+  <div class="row" id="sAct"></div>
+  <p class="meta" id="sStats" style="margin-top:22px"></p>
+ </div>
+</section>
+
+<style>
+.sum{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:15px;color:var(--mute)}
+.sum strong{color:var(--ink);font-size:22px;font-weight:700;margin-right:4px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.grp{margin-top:26px}.gh{display:flex;align-items:center;gap:6px}.gh h3{margin:0 10px 0 0;font-size:18px}
+.tbl{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:6px;margin-top:8px;max-width:640px}
+.cell{min-height:64px;border-radius:8px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;align-content:center;gap:4px;padding:6px 2px}
+.cell b{font:600 clamp(22px,5.5vw,30px)/1 var(--kf),serif}.cell.two b{font-size:clamp(15px,4vw,24px)}
+.cell small{font-size:13px;color:var(--mute)}
+.cell.new{border-style:dashed}.cell.wk{background:var(--wk);border-color:transparent}.cell.le{background:var(--le);border-color:transparent}
+.cell.flu{background:var(--fl);color:var(--fli);border-color:transparent}.cell.flu small{color:inherit;opacity:.85}
+.cell.off{opacity:.4}.cell.gap{border:0;background:none}
+.rt{width:44px;min-height:64px;border:0;background:none;display:grid;place-items:center}
+.rt i{width:22px;height:22px;border:2px solid var(--mute);border-radius:5px;position:relative}
+.rt.on i{background:var(--shu);border-color:var(--shu)}.rt.on i::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.det{min-height:30px;margin-top:16px;font-size:16px}.det .k{font-size:26px;margin-right:8px}
+.reset{margin-top:34px;border-top:1px solid var(--line);padding-top:16px;font-size:14px;color:var(--mute)}
+</style>
+<section id="chart" class="panel">
+ <div class="bar">
+  <div class="seg" data-p="csc"><button data-v="h">Hiragana</button><button data-v="k">Katakana</button></div>
+  <span class="note">Tick a row to practise it. Tap any kana to hear it.</span>
+ </div>
+ <div class="sum" id="cSum"></div>
+ <div class="sum" style="margin-top:10px;font-size:14px"><span><i class="sw" style="background:var(--fl)"></i>Fluent: right 3+ times in a row, under 1.6 s</span><span><i class="sw" style="background:var(--le)"></i>Getting there</span><span><i class="sw" style="background:var(--wk)"></i>Shaky</span><span><i class="sw" style="border:1px dashed var(--mute)"></i>Not seen yet</span></div>
+ <div class="det" id="cDet" aria-live="polite"></div>
+ <div id="cGrid"></div>
+ <div class="reset"><span id="sync">Progress is saved in this browser on this device.</span> <button class="lnk" id="xCopy">Copy progress code</button><button class="lnk" id="xLoad">Load a progress code</button> <button class="lnk" id="cReset">Erase my progress</button><span id="cConf" hidden> This can't be undone. <button class="lnk" id="cYes">Erase everything</button> <button class="lnk" id="cNo">Keep it</button></span></div>
+<div id="xBox" hidden style="margin-top:10px"><textarea id="xTxt" rows="3" style="width:100%;font:14px/1.4 monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="xGo">Load</button><span class="note" id="xMsg"></span></div></div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const ROWS=[['a','basic','あ い う え お','a i u e o'],['k','basic','か き く け こ','ka ki ku ke ko'],['s','basic','さ し す せ そ','sa shi su se so'],['t','basic','た ち つ て と','ta chi tsu te to'],['n','basic','な に ぬ ね の','na ni nu ne no'],['h','basic','は ひ ふ へ ほ','ha hi fu he ho'],['m','basic','ま み む め も','ma mi mu me mo'],['y','basic','や · ゆ · よ','ya · yu · yo'],['r','basic','ら り る れ ろ','ra ri ru re ro'],['w','basic','わ · · · を','wa · · · wo'],['nn','basic','ん · · · ·','n · · · ·'],
+['g','dak','が ぎ ぐ げ ご','ga gi gu ge go'],['z','dak','ざ じ ず ぜ ぞ','za ji zu ze zo'],['d','dak','だ ぢ づ で ど','da ji zu de do'],['b','dak','ば び ぶ べ ぼ','ba bi bu be bo'],['p','dak','ぱ ぴ ぷ ぺ ぽ','pa pi pu pe po'],
+['ky','yo','きゃ · きゅ · きょ','kya · kyu · kyo'],['sh','yo','しゃ · しゅ · しょ','sha · shu · sho'],['ch','yo','ちゃ · ちゅ · ちょ','cha · chu · cho'],['ny','yo','にゃ · にゅ · にょ','nya · nyu · nyo'],['hy','yo','ひゃ · ひゅ · ひょ','hya · hyu · hyo'],['my','yo','みゃ · みゅ · みょ','mya · myu · myo'],['ry','yo','りゃ · りゅ · りょ','rya · ryu · ryo'],['gy','yo','ぎゃ · ぎゅ · ぎょ','gya · gyu · gyo'],['j','yo','じゃ · じゅ · じょ','ja · ju · jo'],['by','yo','びゃ · びゅ · びょ','bya · byu · byo'],['py','yo','ぴゃ · ぴゅ · ぴょ','pya · pyu · pyo']];
+const GROUPS={basic:'Basic',dak:'Dakuten ゛゜',yo:'Combinations'};
+const kata=s=>s.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96));
+const hira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const ITEMS=[],BYK={};
+for(const [id,g,ks,rs] of ROWS){const R=rs.split(' ');ks.split(' ').forEach((h,i)=>{if(h==='·')return;for(const sc of ['h','k']){const k=sc==='h'?h:kata(h);const it={k,h,r:R[i],row:id,g,sc};ITEMS.push(it);BYK[k]=it}})}
+const KR={};ITEMS.forEach(it=>{if(it.sc==='h')KR[it.h]=it.r});
+Object.assign(KR,{'ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo','しぇ':'she','ちぇ':'che','じぇ':'je','うぃ':'wi','うぇ':'we','ぁ':'a','ぃ':'i','ぅ':'u','ぇ':'e','ぉ':'o','ゃ':'ya','ゅ':'yu','ょ':'yo','ゔ':'vu'});
+const RK={};for(const [h,r] of Object.entries(KR)){if(h.length===1&&'ぁぃぅぇぉゃゅょ'.includes(h))continue;if(!(r in RK))RK[r]=h}
+delete RK.n;
+Object.assign(RK,{si:'し',ti:'ち',tu:'つ',hu:'ふ',zi:'じ',di:'ぢ',du:'づ',sya:'しゃ',syu:'しゅ',syo:'しょ',tya:'ちゃ',tyu:'ちゅ',tyo:'ちょ',cya:'ちゃ',cyu:'ちゅ',cyo:'ちょ',zya:'じゃ',zyu:'じゅ',zyo:'じょ',jya:'じゃ',jyu:'じゅ',jyo:'じょ',xa:'ぁ',xi:'ぃ',xu:'ぅ',xe:'ぇ',xo:'ぉ',la:'ぁ',li:'ぃ',lu:'ぅ',le:'ぇ',lo:'ぉ',xya:'ゃ',xyu:'ゅ',xyo:'ょ',lya:'ゃ',lyu:'ゅ',lyo:'ょ',xtu:'っ',ltu:'っ',xtsu:'っ',ye:'いぇ'});
+const PRE=new Set();for(const r in RK)for(let L=1;L<r.length;L++)PRE.add(r.slice(0,L));
+const MAC={'ā':'aa','ī':'ii','ū':'uu','ē':'ee','ō':'ou','â':'aa','î':'ii','û':'uu','ê':'ee','ô':'ou'};
+function toKana(s,fin){s=s.toLowerCase().replace(/[āīūēōâîûêô]/g,c=>MAC[c]).replace(/\s+/g,'');let o='',i=0;
+ while(i<s.length){const c=s[i],n1=s[i+1];
+  if(c==='-'||c==='ー'){o+='ー';i++;continue}
+  if(c==="'"){i++;continue}
+  if(c==='n'){
+   if(n1===undefined){if(fin){o+='ん';i++;continue}return{k:o,rest:'n'}}
+   if(n1==='n'){o+='ん';i+=/[aiueoy]/.test(s[i+2]||'')?1:2;continue}
+   if(!/[aiueoy]/.test(n1)){o+='ん';i++;continue}
+  }
+  if(/[bcdfghjkmpqrstvwxz]/.test(c)&&n1===c){o+='っ';i++;continue}
+  if(c==='t'&&n1==='c'){o+='っ';i++;continue}
+  let hit=0;for(let L=4;L>0;L--){const k=s.substr(i,L);if(k.length===L&&RK[k]){o+=RK[k];i+=L;hit=1;break}}
+  if(hit)continue;
+  const rest=s.slice(i);if(!fin&&PRE.has(rest))return{k:o,rest};
+  o+=c;i++}
+ return{k:o,rest:''}}
+const VOW={};for(const [h,r] of Object.entries(KR))VOW[h[h.length-1]]=r[r.length-1];
+const VK={a:'あ',i:'い',u:'う',e:'え',o:'お'};
+function norm(s){s=hira(s);let o='';for(const c of s){if(c==='ー')o+=VK[VOW[o.slice(-1)]]||'';else if(c==='う'&&VOW[o.slice(-1)]==='o')o+='お';else o+=c==='ぢ'?'じ':c==='づ'?'ず':c}return o}
+function romW(w){w=hira(w);let o='',dbl=0;for(let i=0;i<w.length;i++){const c=w[i];
+ if(c==='っ'){dbl=1;continue}
+ if(c==='ー'){const v=o.match(/[aeiou](?=[^aeiou]*$)/);o+=v?v[0]:'';continue}
+ let r;const two=w.substr(i,2);if(two.length===2&&KR[two]){r=KR[two];i++}else r=KR[c];
+ if(r===undefined){o+=c==='、'?', ':c==='。'?'.':c==='？'?'?':c;dbl=0;continue}
+ if(c==='ん'&&/^[aiueoy]/.test(KR[w[i+1]]||''))r="n'";
+ if(dbl){o+=r.startsWith('ch')?'t':r[0];dbl=0}
+ o+=r}return o}
+const toRomaji=s=>s.split(' ').map(w=>w==='は'?'wa':w==='へ'?'e':w==='を'?'o':romW(w)).join(' ');
+const parse=t=>t.trim().split('\n').map(l=>{const [k,m]=l.split('|');return{k:k.trim(),m}});
+const HW=parse(`いぬ|dog
+ねこ|cat
+さかな|fish
+とり|bird
+うま|horse
+くま|bear
+うさぎ|rabbit
+さる|monkey
+かめ|turtle
+へび|snake
+むし|insect
+あめ|rain
+ゆき|snow
+そら|sky
+うみ|sea
+やま|mountain
+かわ|river
+はな|flower
+き|tree
+もり|forest
+ほし|star
+つき|moon
+ゆめ|dream
+みず|water
+おちゃ|green tea
+ごはん|rice, a meal
+たまご|egg
+にく|meat
+やさい|vegetables
+くだもの|fruit
+りんご|apple
+みかん|mandarin orange
+すし|sushi
+おにぎり|rice ball
+とうふ|tofu
+なっとう|natto (fermented soybeans)
+てんぷら|tempura
+ぎゅうにゅう|milk
+りょうり|cooking
+て|hand
+あし|leg, foot
+め|eye
+みみ|ear
+くち|mouth
+あたま|head
+かお|face
+いえ|house
+へや|room
+まど|window
+いす|chair
+つくえ|desk
+ほん|book
+かさ|umbrella
+かばん|bag
+くつ|shoes
+ふく|clothes
+とけい|clock, watch
+でんわ|telephone
+くるま|car
+でんしゃ|train
+じてんしゃ|bicycle
+ひこうき|airplane
+えき|station
+みせ|shop
+がっこう|school
+びょういん|hospital
+ぎんこう|bank
+こうえん|park
+ゆうびんきょく|post office
+ともだち|friend
+せんせい|teacher
+がくせい|student
+かぞく|family
+おかあさん|mother
+おとうさん|father
+いもうと|younger sister
+こども|child
+ひと|person
+なまえ|name
+あさ|morning
+ひる|noon
+よる|night
+きょう|today
+あした|tomorrow
+きのう|yesterday
+いま|now
+しゅくだい|homework
+べんきょう|studying
+しごと|work, job
+にほんご|Japanese (language)
+えいご|English (language)
+おかね|money
+でぐち|exit
+いりぐち|entrance
+ちず|map
+しゃしん|photo
+きっぷ|ticket
+ざっし|magazine
+おんがく|music
+りょこう|trip, travel
+さんぽ|a walk
+えんぴつ|pencil
+ひゃく|hundred
+みょうじ|family name
+ぬの|cloth
+いろ|colour
+しろ|white
+くろ|black
+おふろ|bath
+れきし|history
+おおきい|big
+ちいさい|small
+あつい|hot
+さむい|cold (weather)
+たかい|tall, expensive
+やすい|cheap
+おいしい|tasty
+たのしい|fun
+あたらしい|new
+ふるい|old (things)
+はやい|fast, early
+おもしろい|interesting
+げんき|well, energetic
+しずか|quiet
+きれい|pretty, clean
+いっぱい|full, lots
+ちょっと|a little
+ぴかぴか|sparkling
+しんぱい|worry
+ありがとう|thank you
+すみません|excuse me, sorry
+おはよう|good morning
+さようなら|goodbye
+いただきます|said before eating
+ごちそうさま|said after eating
+おやすみ|good night
+たべる|to eat
+のむ|to drink
+みる|to see
+いく|to go
+くる|to come
+かう|to buy
+よむ|to read
+かく|to write
+はなす|to speak
+きく|to listen
+ねる|to sleep
+おきる|to wake up
+あるく|to walk
+およぐ|to swim
+まつ|to wait
+わかる|to understand
+つづく|to continue`);
+const KW=parse(`コーヒー|coffee
+テレビ|TV
+カメラ|camera
+パン|bread
+ピザ|pizza
+ラーメン|ramen
+アイス|ice cream
+ケーキ|cake
+ジュース|juice
+ミルク|milk
+バナナ|banana
+トマト|tomato
+レモン|lemon
+チーズ|cheese
+サラダ|salad
+ハム|ham
+ソース|sauce
+クッキー|cookie
+チョコレート|chocolate
+ハンバーガー|hamburger
+ヨーグルト|yogurt
+ワイン|wine
+ビール|beer
+ホテル|hotel
+タクシー|taxi
+バス|bus
+レストラン|restaurant
+トイレ|toilet
+エレベーター|elevator
+コンビニ|convenience store
+スーパー|supermarket
+デパート|department store
+ドア|door
+ベッド|bed
+ソファー|sofa
+シャワー|shower
+タオル|towel
+テーブル|table
+アメリカ|America
+イギリス|the UK
+カナダ|Canada
+フランス|France
+ドイツ|Germany
+イタリア|Italy
+メキシコ|Mexico
+ロンドン|London
+ヨーロッパ|Europe
+ニューヨーク|New York
+テニス|tennis
+サッカー|soccer
+ゲーム|game
+ピアノ|piano
+ギター|guitar
+カラオケ|karaoke
+アニメ|anime
+ニュース|news
+メニュー|menu
+ノート|notebook
+ペン|pen
+パソコン|computer
+スマホ|smartphone
+メール|email
+ロボット|robot
+テスト|test
+クラス|class
+ルール|rule
+ゼロ|zero
+ペット|pet
+ツアー|tour
+カヌー|canoe
+ネクタイ|necktie
+シャツ|shirt
+セーター|sweater
+スカート|skirt
+ソックス|socks
+シーツ|bed sheet
+ナイフ|knife
+フォーク|fork
+スプーン|spoon
+ユーロ|euro
+ヘリコプター|helicopter
+シェフ|chef
+スリッパ|slippers
+マスク|mask
+モデル|model`);
+const SENT=parse(`わたし は がくせい です。|I am a student.
+これ は ねこ です。|This is a cat.
+あれ は なん です か。|What is that?
+まいにち コーヒー を のみます。|I drink coffee every day.
+あした がっこう に いきます。|I'll go to school tomorrow.
+きょう は さむい です ね。|It's cold today, isn't it?
+えき は どこ です か。|Where is the station?
+この ラーメン は おいしい です。|This ramen is delicious.
+ともだち と えいが を みました。|I watched a movie with a friend.
+にほんご を べんきょう して います。|I'm studying Japanese.
+トイレ は どこ です か。|Where is the toilet?
+すみません、メニュー を ください。|Excuse me, the menu please.
+わたし の なまえ は アンナ です。|My name is Anna.
+いぬ が すき です。|I like dogs.
+でんしゃ で かいしゃ に いきます。|I go to the office by train.
+よる テレビ を みます。|I watch TV at night.
+あさごはん を たべました か。|Did you eat breakfast?
+この ほん は とても おもしろい です。|This book is very interesting.
+みず を ください。|Water, please.
+いま なんじ です か。|What time is it now?
+コンビニ で パン を かいました。|I bought bread at the convenience store.
+せんせい は やさしい です。|The teacher is kind.
+しゅうまつ に テニス を します。|I play tennis on weekends.
+アメリカ から きました。|I came from America.
+ゆっくり はなして ください。|Please speak slowly.
+もう いちど おねがいします。|One more time, please.
+それ は いくら です か。|How much is that?
+ケーキ と ジュース を ください。|Cake and juice, please.
+へや に ベッド が あります。|There is a bed in the room.
+そら に ほし が たくさん あります。|There are lots of stars in the sky.
+きのう は あめ でした。|It rained yesterday.
+はじめまして。どうぞ よろしく。|Nice to meet you.`);
+const CONF=[['さ','ち','き'],['ぬ','め','あ','お'],['ね','れ','わ'],['る','ろ'],['は','ほ','け'],['い','り','こ'],['こ','に','た'],['う','ら','つ'],['し','つ','く','へ'],['ま','も','よ','ほ'],['な','た','ふ'],['ぬ','ね'],['シ','ツ','ノ','ン','ソ'],['ク','ケ','タ','ワ'],['ウ','ワ','フ','ラ','ヲ'],['ス','ヌ','マ','ム'],['コ','ユ','ロ','エ'],['チ','テ','ナ','モ'],['ア','マ','ヤ'],['セ','ヤ','サ'],['ハ','ル','リ','ソ'],['キ','チ','モ'],['オ','ホ','ネ']];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const SMALL='ゃゅょャュョぁぃぅぇぉァィゥェォ';
+function units(w){const u=[];for(let i=0;i<w.length;i++){const c=w[i],n=w[i+1];if(n&&SMALL.includes(n)&&BYK[c+n]){u.push(c+n);i++}else u.push(c)}return u}
+
+/* ---------- state ---------- */
+const DEF={k:{},set:ROWS.filter(r=>r[1]!=='yo').map(r=>'h:'+r[0]),pref:{font:'pen',audio:'1',drill:'type',read:'words',rsc:'h',only:true,csc:'h'},best:0,days:{},sent:{n:0,cps:0},t:0};
+const fresh=()=>JSON.parse(JSON.stringify(DEF));
+function adopt(r){const s=Object.assign(fresh(),r||{});s.pref=Object.assign({},DEF.pref,(r||{}).pref);return s}
+let S=fresh();try{const l=JSON.parse(localStorage.getItem('kana-again')||'null');if(l)S=adopt(l)}catch(e){}
+let dbDoc=null,dbReady=false,tm=0,writing=false,again=false;
+function flush(){if(!dbReady)return;if(writing){again=true;return}writing=true;dbDoc.set({json:JSON.stringify(S)}).catch(()=>{}).finally(()=>{writing=false;if(again){again=false;flush()}})}
+function save(){S.t=Date.now();try{localStorage.setItem('kana-again',JSON.stringify(S))}catch(e){}if(dbReady){clearTimeout(tm);tm=setTimeout(flush,2000)}}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function dayStreak(){let n=0;const d=new Date();for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(S.days[k])n++;else if(n||k!==today())break;d.setDate(d.getDate()-1);if(n>3650)break}return n}
+const st=k=>S.k[k]||{n:0,ok:0,ms:0,st:0};
+function rec(k,ok,ms){if(!BYK[k])return;const s=Object.assign({},st(k));s.n++;if(ok){s.ok++;s.st++;if(ms)s.ms=Math.round(s.ms?s.ms*.7+Math.min(ms,6000)*.3:Math.min(ms,6000))}else s.st=0;S.k[k]=s;const d=today();S.days[d]=(S.days[d]||0)+1}
+function lvl(k){const s=st(k);if(!s.n)return'new';const a=s.ok/s.n;if(s.st>=3&&a>=.75&&s.ms&&s.ms<1600)return'flu';if(a<.6||s.st===0)return'wk';return'le'}
+const inSet=it=>S.set.includes(it.sc+':'+it.row);
+const pool=()=>ITEMS.filter(inSet);
+function weight(it){const s=st(it.k);if(!s.n)return 3;const a=(s.ok+1)/(s.n+2);return .4+(1-a)*5+Math.max(0,Math.min(2.5,(s.ms-700)/700))+(s.st<2?1.2:0)-(s.st>=5?.3:0)}
+function choose(P,recent){let c=P.filter(it=>!recent.includes(it.k));if(!c.length)c=P;const w=c.map(weight);let t=w.reduce((a,b)=>a+b,0)*Math.random();for(let i=0;i<c.length;i++){t-=w[i];if(t<=0)return c[i]}return c[c.length-1]}
+function canRead(w){for(const u of units(w)){if(u==='ー'||u==='っ'||u==='ッ'||SMALL.includes(u)||/[、。？\s]/.test(u))continue;const it=BYK[u];if(it&&!inSet(it))return false}return true}
+
+/* ---------- audio ---------- */
+const audMsg=m=>{$('#aud').textContent=m};
+const jaVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang))}catch(e){return[]}};
+function fillVoices(){const vs=jaVoices(),sel=$('#vSel');if(!sel)return;sel.innerHTML=vs.length?vs.map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}">${v.name.replace(/</g,'&lt;')}</option>`).join(''):'<option value="">No Japanese voice found</option>';if(S.pref.voice&&vs.some(v=>v.name===S.pref.voice))sel.value=S.pref.voice}
+try{speechSynthesis.addEventListener('voiceschanged',fillVoices)}catch(e){}
+function say(t,force){if(!force&&S.pref.audio!=='1')return;
+ try{if(!window.speechSynthesis){audMsg('This browser has no speech support. Try Chrome, Edge or Safari.');return}
+  const vs=jaVoices(),v=vs.find(x=>x.name===S.pref.voice)||vs[0];
+  if(speechSynthesis.getVoices().length&&!v)audMsg('No Japanese voice is installed. Add one in your system speech settings (Windows: Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content), or use Chrome, which includes one.');
+  const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=+(S.pref.rate||0.9);if(v)u.voice=v;
+  u.onend=()=>{if(/^Playing/.test($('#aud').textContent))audMsg('')};u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')audMsg('Speech failed ('+(e.error||'error')+').')};
+  speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){audMsg('Speech is blocked here.')}}
+$('#aTest').onclick=()=>{audMsg('Playing…');say('あいうえお',true)};
+/* ---------- tabs & prefs ---------- */
+let tab='drill';
+function show(t){if(!['drill','read','chart'].includes(t))t='drill';tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}
+$$('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+const FONTS={pen:'"Klee One"',print:'"Zen Kaku Gothic New"',mincho:'"Zen Old Mincho"'};
+function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill!=='pick'}
+$$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=g.dataset.p;if(S.pref[p]===b.dataset.v)return;S.pref[p]=b.dataset.v;save();applyPrefs();
+ if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
+$('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
+
+/* ---------- drill ---------- */
+const D={cur:null,t0:0,miss:false,recent:[],n:0,ok:0,ms:[],streak:0,lock:false,swallow:0};
+function timer(id){const i=$(id);i.classList.remove('go');void i.offsetWidth;i.classList.add('go')}
+function dNext(){const P=pool();$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
+ if(!P.length){D.cur=null;$('#dGlyph').textContent='?';$('#dHint').textContent='Tick some rows in the Chart tab to start.';return}
+ const it=choose(P,D.recent);D.recent=[it.k,...D.recent].slice(0,Math.min(4,P.length-1));Object.assign(D,{cur:it,miss:false,lock:false,t0:performance.now()});
+ const pick=S.pref.drill==='pick',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
+ $('#dHint').textContent=pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
+ timer('#dTb');$('#dFb').textContent='';
+ if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill')i.focus({preventScroll:true})}}
+function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,D.ms.length)/1000).toFixed(2):'–';
+ $('#dStats').innerHTML=`Streak <strong>${D.streak}</strong> · <strong>${acc}%</strong> right this session · <strong>${avg} s</strong> average lately · <strong>${S.days[today()]||0}</strong> reps today${dayStreak()>1?` · <strong>${dayStreak()}</strong>-day run`:''}`;
+ const weak=pool().filter(it=>st(it.k).n&&lvl(it.k)!=='flu').sort((a,b)=>weight(b)-weight(a)).slice(0,6);
+ $('#dWeak').innerHTML=weak.length?'<span class="note" style="align-self:center">Coming up more often:</span>'+weak.map(it=>`<span class="chip"><span class="k">${it.k}</span>${it.r}</span>`).join(''):''}
+function dWrong(){const it=D.cur;if(!D.miss){D.miss=true;rec(it.k,false);save();D.n++;D.streak=0;dStats()}
+ const i=$('#dIn');i.classList.add('bad');$('#dFb').innerHTML=`<span class="k">${it.k}</span> is <b>${it.r}</b>. Type it to continue.`;say(it.k);i.select()}
+function dRight(v){const it=D.cur,ms=performance.now()-D.t0;if(!D.miss){rec(it.k,true,ms);save();D.n++;D.ok++;D.streak++;D.ms.push(ms)}D.lock=true;
+ const i=$('#dIn');i.classList.remove('bad');i.classList.add('good');$('#dFb').innerHTML=`<span class="k">${it.k}</span> ${it.r}${D.miss?'':` · ${(ms/1000).toFixed(2)} s`}`;
+ if(!D.miss)say(it.k);if(/(^|[^n])n$/.test(v)&&/[んン]$/.test(it.k))D.swallow=performance.now()+800;dStats();setTimeout(dNext,D.miss?600:230)}
+$('#dIn').addEventListener('input',e=>{const i=e.target;if(D.lock){i.value='';return}
+ if(D.swallow&&performance.now()<D.swallow&&i.value==='n'){i.value='';D.swallow=0;return}D.swallow=0;
+ const it=D.cur;if(!it)return;const v=i.value,T=norm(it.k),p=toKana(v,false);
+ $('#dPrev').textContent=(it.sc==='k'?kata(p.k):p.k)+p.rest;
+ if(norm(toKana(v,true).k)===T){dRight(v);return}
+ const pk=norm(p.k);if(pk&&!T.startsWith(pk))dWrong();else i.classList.remove('bad')});
+$('#dIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&D.cur&&!D.lock){e.preventDefault();dWrong()}});
+function renderOpts(it,P){const conf=shuffle([...new Set(CONF.filter(a=>a.includes(it.k)).flat())].filter(k=>k!==it.k&&BYK[k]));
+ const sib=shuffle(ITEMS.filter(x=>x.sc===it.sc&&x.row===it.row&&x.k!==it.k).map(x=>x.k));
+ const c=conf.slice(0,2);for(const k of sib)if(c.length<3&&!c.includes(k))c.push(k);
+ for(const k of shuffle(P.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
+ for(const k of shuffle(ITEMS.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
+ $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
+function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;D.ms.push(ms)}else D.streak=0;
+ $$('#dPick .opt').forEach(x=>{if(x.dataset.k===it.k)x.classList.add('good');else if(x===b)x.classList.add('bad')});
+ const o=BYK[b.dataset.k];$('#dFb').innerHTML=ok?`<span class="k">${it.k}</span> ${it.r} · ${(ms/1000).toFixed(2)} s`:`<span class="k">${o.k}</span> is ${o.r}. <b>${it.r}</b> is <span class="k">${it.k}</span>.`;
+ dStats();setTimeout(dNext,ok?380:1600)}
+$('#dPick').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)pickAns(b)});
+$('#dSay').onclick=()=>{if(D.cur)say(D.cur.k,true)};
+
+/* ---------- read: words ---------- */
+const W={cur:null,t0:0,miss:false,rev:false,recent:[],n:0,kpm:[],lock:false,hist:[]};
+function wList(){const sc=S.pref.rsc;let L=sc==='h'?HW:sc==='k'?KW:HW.concat(KW);return S.pref.only?L.filter(w=>canRead(w.k)):L}
+function wNext(){const L=wList(),i=$('#wIn');i.value='';i.className='ans';$('#wPrev').textContent='';$('#wFb').textContent='';
+ if(!L.length){W.cur=null;$('#wStrip').innerHTML='<span class="msg">No words here use only the rows you have ticked yet. Tick more rows in the Chart, or untick "Only kana I\'ve chosen".</span>';return}
+ let c=L.filter(w=>!W.recent.includes(w.k));if(!c.length)c=L;const w=c[Math.floor(Math.random()*c.length)];W.recent=[w.k,...W.recent].slice(0,Math.min(15,L.length-1));
+ Object.assign(W,{cur:w,miss:false,rev:false,lock:false,t0:performance.now()});
+ $('#wStrip').innerHTML=[...w.k].map(ch=>`<span>${ch}</span>`).join('');if(tab==='read')i.focus({preventScroll:true})}
+function wMeters(){const k=W.kpm.slice(-10);$('#wNow').textContent=k.length?Math.round(k.reduce((a,b)=>a+b,0)/k.length):'–';$('#wBest').textContent=S.best?S.best:'–';$('#wCount').textContent=W.n;
+ $('#wHist').innerHTML=W.hist.map(h=>`<li><span class="k">${h.k}</span>${h.m}<em${h.x?' class="x"':''}>${h.x?'missed':h.kpm+' /min'}</em></li>`).join('')}
+function blame(T,pk){const w=W.cur.k;let i=0;while(i<pk.length&&pk[i]===T[i])i++;const cells=$$('#wStrip span');if(cells[i])cells[i].classList.add('miss');
+ let key=w[i];if(SMALL.includes(w[i+1]||'')&&BYK[w[i]+w[i+1]])key=w[i]+w[i+1];else if(SMALL.includes(key)&&BYK[w[i-1]+key])key=w[i-1]+key;rec(key,false)}
+function wDone(ok){const w=W.cur,ms=performance.now()-W.t0,n=[...w.k].length,kpm=Math.round(n/(ms/60000));W.n++;
+ if(ok){W.kpm.push(kpm);if(n>=3&&kpm>S.best)S.best=kpm;for(const u of units(w.k))if(BYK[u])rec(u,true,0)}
+ save();W.hist=[{k:w.k,m:w.m,kpm,x:!ok},...W.hist].slice(0,6);wMeters()}
+$('#wIn').addEventListener('input',e=>{const i=e.target;if(!W.cur||W.lock||W.rev)return;const w=W.cur,T=norm(w.k),v=i.value,p=toKana(v,false);
+ $('#wPrev').textContent=(/[ァ-ヺ]/.test(w.k)?kata(p.k):p.k)+p.rest;
+ if(norm(toKana(v,true).k)===T){W.lock=true;i.classList.add('good');i.classList.remove('bad');const ms=performance.now()-W.t0;
+  $('#wFb').innerHTML=`<span class="k">${w.k}</span> ${toRomaji(w.k)}: <strong>${w.m}</strong>${W.miss?'':` · ${(ms/1000).toFixed(1)} s`}`;say(w.k);wDone(!W.miss);setTimeout(wNext,W.miss?1100:800);return}
+ const pk=norm(p.k);if(pk&&!T.startsWith(pk)){i.classList.add('bad');if(!W.miss){W.miss=true;blame(T,pk);save()}}else i.classList.remove('bad')});
+$('#wIn').addEventListener('keydown',e=>{if(e.key!=='Enter'||!W.cur||W.lock)return;e.preventDefault();
+ if(W.rev){wNext();return}W.rev=true;const w=W.cur;$('#wFb').innerHTML=`<b>${toRomaji(w.k)}</b>: ${w.m}. Press Enter for the next word.`;say(w.k);wDone(false)});
+
+/* ---------- read: sentences ---------- */
+const SN={cur:null,t0:0,phase:'read',recent:[],n:0,cps:[]};
+const kanaCount=s=>[...s].filter(c=>/[ぁ-ゖァ-ヺ]/.test(c)).length;
+function sList(){const sc=S.pref.rsc;let L=SENT.filter(s=>sc==='mix'||(sc==='k'?/[ァ-ヺ]/.test(s.k):!/[ァ-ヺ]/.test(s.k)));return S.pref.only?L.filter(s=>canRead(s.k)):L}
+function sNext(){const L=sList();$('#sRev').hidden=true;SN.phase='read';
+ if(!L.length){SN.cur=null;$('#sText').textContent='No sentences fit the rows you have ticked yet.';$('#sAct').innerHTML='';sStats();return}
+ let c=L.filter(s=>!SN.recent.includes(s.k));if(!c.length)c=L;const s=c[Math.floor(Math.random()*c.length)];SN.recent=[s.k,...SN.recent].slice(0,Math.min(10,L.length-1));SN.cur=s;
+ $('#sText').textContent=s.k;$('#sAct').innerHTML='<button class="btn" id="sDone">Done reading</button><button class="btn alt" id="sSay">Hear it first</button>';
+ $('#sDone').onclick=sDone;$('#sSay').onclick=()=>say(s.k,true);SN.t0=performance.now();sStats()}
+function sDone(){if(!SN.cur||SN.phase!=='read')return;const s=SN.cur,ms=performance.now()-SN.t0,cps=kanaCount(s.k)/(ms/1000);SN.phase='rate';SN.last=cps;
+ $('#sRom').textContent=toRomaji(s.k);$('#sEn').textContent=s.m;$('#sTime').textContent=`${(ms/1000).toFixed(1)} s · ${cps.toFixed(1)} kana per second`;$('#sRev').hidden=false;say(s.k);
+ $('#sAct').innerHTML='<button class="btn" id="sOk">Read it smoothly (1)</button><button class="btn alt" id="sNo">Stumbled (2)</button><button class="btn alt" id="sAg">Hear again</button>';
+ $('#sOk').onclick=()=>sRate(true);$('#sNo').onclick=()=>sRate(false);$('#sAg').onclick=()=>say(s.k,true)}
+function sRate(ok){if(SN.phase!=='rate')return;SN.n++;if(ok){SN.cps.push(SN.last);S.sent.cps=S.sent.n?+(S.sent.cps*.8+SN.last*.2).toFixed(2):+SN.last.toFixed(2)}S.sent.n++;save();sNext()}
+function sStats(){const k=SN.cps.slice(-10);$('#sStats').innerHTML=`This session: <strong>${SN.n}</strong> sentences${k.length?` · <strong>${(k.reduce((a,b)=>a+b,0)/k.length).toFixed(1)}</strong> kana/s when smooth`:''}${S.sent.cps?` · long-run pace <strong>${S.sent.cps}</strong> kana/s`:''}`}
+
+/* ---------- chart ---------- */
+function cRender(){const sc=S.pref.csc;let h='';
+ for(const g of ['basic','dak','yo']){h+=`<div class="grp"><div class="gh"><h3>${GROUPS[g]}</h3><button class="lnk" data-all="${g}">Tick all</button><button class="lnk" data-none="${g}">Untick all</button></div><div class="tbl">`;
+  for(const r of ROWS.filter(r=>r[1]===g)){const on=S.set.includes(sc+':'+r[0]),R=r[3].split(' ');
+   h+=`<button class="rt${on?' on':''}" data-row="${r[0]}" aria-pressed="${on}" aria-label="Practise the ${R[0]} row"><i></i></button>`+r[2].split(' ').map((k,i)=>{if(k==='·')return'<span class="cell gap"></span>';const kk=sc==='h'?k:kata(k);return`<button class="cell ${lvl(kk)}${on?'':' off'}${kk.length>1?' two':''}" data-k="${kk}"><b>${kk}</b><small>${R[i]}</small></button>`}).join('')}
+  h+='</div></div>'}
+ $('#cGrid').innerHTML=h;
+ const all=ITEMS.filter(x=>x.sc===sc),c={flu:0,le:0,wk:0,new:0};all.forEach(x=>c[lvl(x.k)]++);
+ $('#cSum').innerHTML=`<span><strong>${c.flu}</strong>fluent</span><span><strong>${c.le}</strong>getting there</span><span><strong>${c.wk}</strong>shaky</span><span><strong>${c.new}</strong>not seen</span><span><strong>${pool().length}</strong>in practice</span><span><strong>${dayStreak()}</strong>day run</span>`}
+$('#cGrid').addEventListener('click',e=>{const sc=S.pref.csc,b=e.target.closest('button');if(!b)return;
+ if(b.dataset.row){const key=sc+':'+b.dataset.row;S.set=S.set.includes(key)?S.set.filter(x=>x!==key):[...S.set,key];save();cRender();D.recent=[];dNext();wNext();sNext();return}
+ if(b.dataset.all||b.dataset.none){const g=b.dataset.all||b.dataset.none,keys=ROWS.filter(r=>r[1]===g).map(r=>sc+':'+r[0]);S.set=S.set.filter(x=>!keys.includes(x));if(b.dataset.all)S.set.push(...keys);save();cRender();dNext();wNext();sNext();return}
+ if(b.dataset.k){const k=b.dataset.k,s=st(k),it=BYK[k];say(k,true);$('#cDet').innerHTML=`<span class="k">${k}</span><strong>${it.r}</strong> · `+(s.n?`seen ${s.n} times, ${Math.round(s.ok/s.n*100)}% right${s.ms?`, typed in ${(s.ms/1000).toFixed(2)} s on average`:''}, ${s.st} in a row`:'not practised yet')}});
+$('#cReset').onclick=()=>{$('#cConf').hidden=false};$('#cNo').onclick=()=>{$('#cConf').hidden=true};
+$('#cYes').onclick=()=>{const keep={set:S.set,pref:S.pref};S=adopt(keep);save();flush();$('#cConf').hidden=true;D.n=D.ok=D.streak=0;D.ms=[];W.n=0;W.kpm=[];W.hist=[];SN.n=0;SN.cps=[];cRender();dStats();wMeters();sStats()};
+
+/* ---------- keys ---------- */
+document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
+ if(tab==='drill'&&S.pref.drill==='pick'&&/^[1-4]$/.test(e.key)){const b=$$('#dPick .opt')[+e.key-1];if(b)pickAns(b)}
+ if(tab==='read'&&S.pref.read==='sent'&&!inInput){if((e.key===' '||e.key==='Enter')&&SN.phase==='read'&&!e.target.closest('button')){e.preventDefault();sDone()}else if(SN.phase==='rate'&&(e.key==='1'||e.key==='2'))sRate(e.key==='1')}});
+
+function renderAll(){applyPrefs();dNext();dStats();wNext();wMeters();sNext()}
+renderAll();show(location.hash.slice(1)||'drill');
+
+/* ---------- voice picker & progress transfer ---------- */
+fillVoices();setTimeout(fillVoices,800);
+$('#vSel').onchange=e=>{S.pref.voice=e.target.value;save();say('こんにちは',true)};
+$('#xCopy').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$('#xBox').hidden=false;$('#xTxt').value=code;$('#xTxt').select();try{await navigator.clipboard.writeText(code);$('#xMsg').textContent='Copied. Paste it into the app on your other device.'}catch(e){$('#xMsg').textContent='Select the code above and copy it.'}};
+$('#xLoad').onclick=()=>{$('#xBox').hidden=false;$('#xTxt').value='';$('#xTxt').focus();$('#xMsg').textContent='Paste a progress code, then press Load.'};
+$('#xGo').onclick=()=>{try{const r=JSON.parse(decodeURIComponent(escape(atob($('#xTxt').value.trim()))));if(!r||typeof r.k!=='object')throw 0;S=adopt(r);save();renderAll();cRender();$('#xMsg').textContent='Progress loaded.'}catch(e){$('#xMsg').textContent='That code did not work. Copy it again in full.'}};
+
+}
+</script>
+</body>
+</html>
