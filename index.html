@@ -648,8 +648,8 @@ function canRead(w){for(const u of units(w)){if(u==='ー'||u==='っ'||u==='ッ'|
 
 /* ---------- audio ---------- */
 const audMsg=m=>{$('#aud').textContent=m};
-const jaVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang))}catch(e){return[]}};
-function fillVoices(){const vs=jaVoices(),sel=$('#vSel');if(!sel)return;sel.hidden=!vs.length;sel.innerHTML=vs.length?vs.map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}">${v.name.replace(/</g,'&lt;')}</option>`).join(''):'<option value="">No Japanese voice found</option>';if(S.pref.voice&&vs.some(v=>v.name===S.pref.voice))sel.value=S.pref.voice}
+const jaVoices=()=>{try{const seen=new Set();return speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang)&&!seen.has(v.name)&&seen.add(v.name))}catch(e){return[]}};
+function fillVoices(){const vs=jaVoices(),sel=$('#vSel');if(!sel)return;sel.hidden=vs.length<2;sel.innerHTML=vs.length?vs.map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}">${v.name.replace(/</g,'&lt;')}</option>`).join(''):'<option value="">No Japanese voice found</option>';if(S.pref.voice&&vs.some(v=>v.name===S.pref.voice))sel.value=S.pref.voice}
 try{speechSynthesis.addEventListener('voiceschanged',fillVoices)}catch(e){}
 /* recorded kana clips (CC BY 4.0, see README) with browser speech or spelled-out clips for words */
 const CLIPS={};let seqTok=0,noVoiceNote=false;
