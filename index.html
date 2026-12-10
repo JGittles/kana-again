@@ -944,7 +944,7 @@ rIntro();
 /* ---------- voice match (beta, phones only) ---------- */
 const VM={on:false,ctx:null,refs:{},busy:false,mute:0,item:null,cands:[],level:0};
 const voiceOK=()=>(isPhone()||/[?&]voice/.test(location.search))&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-const FS=16000,FL=400,HOP=160,NFFT=512,WARPS=[.8,.88,1,1.12,1.24],NB=22;
+const FS=16000,FL=400,HOP=160,NFFT=512,WARPS=[.8,.88,1,1.12,1.24],NB=26;
 const HAM=Float32Array.from({length:FL},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(FL-1)));
 const TW={c:Float32Array.from({length:NFFT/2},(_,i)=>Math.cos(-2*Math.PI*i/NFFT)),s:Float32Array.from({length:NFFT/2},(_,i)=>Math.sin(-2*Math.PI*i/NFFT))};
 const REV=Uint16Array.from({length:NFFT},(_,i)=>{let x=i,y=0;for(let k=0;k<9;k++){y=(y<<1)|(x&1);x>>=1}return y});
@@ -952,7 +952,7 @@ function powspec(fr){const re=new Float32Array(NFFT),im=new Float32Array(NFFT);f
  for(let size=2;size<=NFFT;size<<=1){const h=size>>1,step=NFFT/size;for(let i=0;i<NFFT;i+=size)for(let j=0;j<h;j++){const k=j*step,u=i+j,v=u+h,tr=TW.c[k]*re[v]-TW.s[k]*im[v],ti=TW.s[k]*re[v]+TW.c[k]*im[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti}}
  const p=new Float32Array(NFFT/2+1);for(let i=0;i<=NFFT/2;i++)p[i]=(re[i]*re[i]+im[i]*im[i])/NFFT;return p}
 const MB={};
-function melbank(w){if(MB[w])return MB[w];const m=f=>2595*Math.log10(1+f/700),im=v=>700*(10**(v/2595)-1),nf=NB,lo=m(100),hi=m(5000),pts=[];
+function melbank(w){if(MB[w])return MB[w];const m=f=>2595*Math.log10(1+f/700),im=v=>700*(10**(v/2595)-1),nf=NB,lo=m(100),hi=m(7600),pts=[];
  for(let i=0;i<nf+2;i++)pts.push(im(lo+(hi-lo)*i/(nf+1))*w*NFFT/FS);
  const fb=[];for(let i=0;i<nf;i++){const a=pts[i],b=pts[i+1],c=pts[i+2],r=new Float32Array(NFFT/2+1);for(let k=0;k<=NFFT/2;k++)r[k]=Math.max(0,Math.min((k-a)/(b-a),(c-k)/(c-b)));fb.push(r)}return MB[w]=fb}
 const DCTM=Array.from({length:12},(_,j)=>Float32Array.from({length:NB},(_,n)=>Math.sqrt(2/NB)*Math.cos(Math.PI*(j+1)*(2*n+1)/(2*NB))));
@@ -960,8 +960,8 @@ function frames(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),pre=new F
  const out=[];for(let f=0;f<n;f++){const fr=new Float32Array(FL);for(let i=0;i<FL;i++)fr[i]=(pre[f*HOP+i]||0)*HAM[i];out.push(powspec(fr))}return out}
 const dot=(a,b)=>{let s=0;for(let k=0;k<a.length;k++)s+=a[k]*b[k];return s};
 function mfccFrom(P,w){const fb=melbank(w);
- // log-mel energies in dB, floored 30 dB below the loudest band/frame so faint, noisy bands can't add random detail
- const L=P.map(p=>fb.map(r=>10*Math.log10(dot(r,p)+1e-12)));let mx=-Infinity;L.forEach(l=>l.forEach(v=>{if(v>mx)mx=v}));L.forEach(l=>l.forEach((v,i)=>l[i]=Math.max(v,mx-30)));
+ // log-mel energies in dB, floored 40 dB below the loudest band/frame so faint, noisy bands can't add random detail
+ const L=P.map(p=>fb.map(r=>10*Math.log10(dot(r,p)+1e-12)));let mx=-Infinity;L.forEach(l=>l.forEach(v=>{if(v>mx)mx=v}));L.forEach(l=>l.forEach((v,i)=>l[i]=Math.max(v,mx-40)));
  const C=L.map(l=>DCTM.map(row=>dot(row,l))),T=C.length,mean=new Array(12).fill(0),sd=new Array(12).fill(0);
  // per-attempt mean and variance normalisation: cancels microphone colour and level differences
  C.forEach(c=>c.forEach((v,i)=>mean[i]+=v/T));C.forEach(c=>c.forEach((v,i)=>sd[i]+=(v-mean[i])**2/T));C.forEach(c=>c.forEach((v,i)=>c[i]=(v-mean[i])/(Math.sqrt(sd[i])+1e-3)));
@@ -976,7 +976,7 @@ async function refFeat(k){const f=clipFile(k);if(VM.refs[f])return VM.refs[f];re
  const d=b.sampleRate===FS?b.getChannelData(0):await to16k(b.getChannelData(0),b.sampleRate);return mfccFrom(frames(trimSig(d)),1)})()}
 async function vmRank(s16,n16,cands){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),F=WARPS.map(w=>mfccFrom(P,w));
  const out=[];for(const k of cands){const R=await refFeat(k);let best=Infinity;for(const f of F)best=Math.min(best,dtwD(f,R));out.push({k,d:best})}return out.sort((a,b)=>a.d-b.d)}
-function vmCands(it){const seen=new Set([clipFile(it.k)]),out=[it.k];for(const x of pool()){const f=clipFile(x.k);if(f&&!seen.has(f)){seen.add(f);out.push(x.k)}}return out}
+function vmCands(it){const seen=new Set([it.r]),out=[it.k];for(const x of pool()){if(clipFile(x.k)&&!seen.has(x.r)){seen.add(x.r);out.push(x.k)}}return out}
 /* capture + segmentation */
 const cat=a=>{const o=new Float32Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
 const vmSay=t=>{$('#vmMsg').textContent=t};
@@ -1003,8 +1003,8 @@ async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
   VM.log.push({target:it.k,r:it.r,rank:rk?rk.slice(0,6).map(x=>({k:x.k,r:BYK[x.k].r,d:+x.d.toFixed(3)})):null,s16,n16,t:new Date().toISOString(),proc:S.pref.vmproc});if(VM.log.length>40)VM.log.shift();vmSaveUI();
   if(VM.item!==it)return;if(!rk){vmSay('That was too short. Try again.');return}vmShow(rk,s16)}
  catch(e){vmSay('Matching failed. Try again.')}finally{VM.busy=false}}
-function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>clipFile(f.k)===clipFile(it.k),pos=rk.findIndex(me),ok=pos===0||(pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
- $('#vmRank').innerHTML=rk.slice(0,6).map(r=>`<li class="${clipFile(r.k)===clipFile(it.k)?'me':''}"><span class="k">${r.k}</span> ${BYK[r.k].r}<i style="width:${Math.max(4,100*(1-(r.d-top.d)/((worst-top.d)||1)))}%"></i><em>${r.d.toFixed(2)}</em></li>`).join('');
+function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=rk.findIndex(me),ok=pos===0||(pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
+ $('#vmRank').innerHTML=rk.slice(0,6).map(r=>`<li class="${BYK[r.k].r===it.r?'me':''}"><span class="k">${r.k}</span> ${BYK[r.k].r}<i style="width:${Math.max(4,100*(1-(r.d-top.d)/((worst-top.d)||1)))}%"></i><em>${r.d.toFixed(2)}</em></li>`).join('');
  const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
  D.n++;if(ok){D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
  else{D.streak=0;const h=BYK[top.k].r;vmSay(`Sounded closer to "${h}". Try again, or tap Skip.`);dStats()}}
