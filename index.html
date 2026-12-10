@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
  <div class="wrap">
   <div>
    <h1>Kana, again<span class="hanko" aria-hidden="true">再</span></h1>
-   <p>Relearn the characters, then read real Japanese faster.</p>
+   <p>and again, and again, and again</p>
   </div>
   <div class="prefs">
    <span>Learner: <strong id="hdrWho" style="color:#fff"></strong> <a href="#chart" style="color:#c9d0f2">switch</a></span><span>Lettering</span>
@@ -286,7 +286,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
   <div class="row" id="fConf" hidden><button class="btn" id="fYes">Load it anyway</button><button class="btn alt" id="fNo">Cancel</button></div>
   <p style="margin-top:22px"><button class="lnk" id="cReset">Erase this learner's progress</button><span id="cConf" hidden> This can't be undone. <button class="lnk" id="cYes">Erase it</button> <button class="lnk" id="cNo">Keep it</button></span>
    <button class="lnk" id="lDel">Remove this learner</button><span id="lConf" hidden> Remove them and their progress from this browser? <button class="lnk" id="lYes">Remove</button> <button class="lnk" id="lNo">Keep</button></span></p>
- <p class="note" style="margin-top:28px;font-size:13px">Kana recordings: <a href="https://huggingface.co/datasets/arsalan-anwari/kana-sounds">Kana Sounds</a> by Arsalan Anwari, recorded for FUN Japanese Learning, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+ <p class="note" style="margin-top:28px;font-size:13px">Kana recordings: <a href="https://huggingface.co/datasets/arsalan-anwari/kana-sounds">Kana Sounds</a> by Arsalan Anwari, recorded for FUN Japanese Learning, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Word recordings: <a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu and WaniKani</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  </div>
 </section>
 </main>
@@ -645,14 +645,16 @@ const CLIPS={};let seqTok=0,noVoiceNote=false;
 function clipFile(k){const h=hira(k);if(!BYK[h])return null;return h==='ぢ'?'di':h==='づ'?'du':BYK[h].r}
 function clip(k){const f=clipFile(k);if(!f)return null;if(!CLIPS[f]){const a=new Audio('audio/kana/'+f+'.mp3');a.preload='auto';CLIPS[f]=a}return CLIPS[f]}
 function playClip(k,vol=1){const a=clip(k);if(!a)return null;try{a.pause();a.currentTime=0;a.volume=vol;const pr=a.play();if(pr)pr.catch(()=>{})}catch(e){return null}return a}
-function stopAll(){seqTok++;try{speechSynthesis.cancel()}catch(e){}for(const a of Object.values(CLIPS)){try{a.pause()}catch(e){}}}
+function stopAll(){seqTok++;try{speechSynthesis.cancel()}catch(e){}for(const a of [...Object.values(CLIPS),...Object.values(typeof WCL==='object'?WCL:{})]){try{a.pause()}catch(e){}}}
 function speakJa(t){try{if(!window.speechSynthesis)return false;const vs=jaVoices(),v=vs.find(x=>x.name===S.pref.voice)||vs[0];if(!v)return false;
  const u=new SpeechSynthesisUtterance(t.replace(/ /g,''));u.lang='ja-JP';u.rate=+(S.pref.rate||0.9);u.voice=v;speechSynthesis.speak(u);return true}catch(e){return false}}
 function spell(t){const tok=++seqTok,us=units(hira(t.split(' ').map(w=>w==='は'?'わ':w==='へ'?'え':w).join('').replace(/[\s、。？]/g,'')));let i=0;
  const next=()=>{if(tok!==seqTok||i>=us.length)return;const u=us[i++];if(u==='っ'||u==='ー'){setTimeout(next,u==='っ'?140:200);return}
   const a=playClip(u);if(!a){next();return}const d=isFinite(a.duration)&&a.duration?a.duration:.55;setTimeout(()=>{if(tok===seqTok)next()},Math.max(230,d*1000*.72))};next();
  if(!noVoiceNote&&us.length>1){noVoiceNote=true;audMsg('Single kana use native recordings. Words are spelled out kana by kana here, because this browser has no Japanese voice for whole words.')}}
-function say(t,force){if(!force&&S.pref.audio!=='1')return;stopAll();if(BYK[t]){playClip(t);return}if(speakJa(t))return;spell(t)}
+const WREC=new Set(["3042-3055", "3042-3057", "3042-305f-307e", "3042-305f-3089-3057-3044", "3042-3064-3044", "3042-3081", "3042-308b-304f", "3044-3048", "3044-304f", "3044-306c", "3044-307e", "3044-3082-3046-3068", "3044-308a-3050-3061", "3044-308d", "3046-307e", "3046-307f", "3048-3044-3054", "3048-304d", "304a-304a-304d-3044", "304a-304b-3042-3055-3093", "304a-304b-306d", "304a-304d-308b", "304a-3061-3083", "304a-3068-3046-3055-3093", "304a-3088-3050", "304a-3093-304c-304f", "304b-3046", "304b-304a", "304b-305e-304f", "304b-308f", "304c-304f-305b-3044", "304c-3063-3053-3046", "304d", "304d-304f", "304d-306e-3046", "304d-3087-3046", "304e-3093-3053-3046", "304f-3061", "304f-308b", "304f-308b-307e", "3052-3093-304d", "3054-306f-3093", "3055-304b-306a", "3055-3080-3044", "3057-3054-3068", "3057-3085-304f-3060-3044", "3057-308d", "3058-3066-3093-3057-3083", "305b-3093-305b-3044", "305d-3089", "305f-304b-3044", "305f-306e-3057-3044", "305f-3079-308b", "3061-3044-3055-3044", "3061-305a", "3064-304d", "3066", "3067-3050-3061", "3067-3093-3057-3083", "3067-3093-308f", "3068-3051-3044", "3068-308a", "306a-307e-3048", "306b-304f", "306b-307b-3093-3054", "306d-3053", "306e-3080", "306f-306a", "306f-306a-3059", "306f-3084-3044", "3072-3068", "3072-308b", "3073-3087-3046-3044-3093", "3075-304f", "3075-308b-3044", "3078-3084", "3079-3093-304d-3087-3046", "307b-3057", "307b-3093", "307e-3064", "307f-305a", "307f-305b", "307f-307f", "307f-3087-3046-3058", "307f-308b", "3080-3057", "3081", "3082-308a", "3084-3059-3044", "3084-307e", "3086-304d", "3088-3080", "3088-308b", "308a-3087-3046-308a", "308a-3087-3053-3046", "308f-304b-308b"]);const WCL={};
+function playWord(t){const k=[...t].map(c=>c.codePointAt(0).toString(16)).join('-');if(!WREC.has(k))return false;const a=WCL[k]||(WCL[k]=new Audio('audio/words/'+k+'.mp3'));try{a.currentTime=0;const pr=a.play();if(pr)pr.catch(()=>{})}catch(e){return false}return true}
+function say(t,force){if(!force&&S.pref.audio!=='1')return;stopAll();if(BYK[t]){playClip(t);return}if(playWord(t))return;if(speakJa(t))return;spell(t)}
 $('#aTest').onclick=()=>{audMsg('');say('あ',true);setTimeout(()=>say('かな',true),900)};
 /* ---------- tabs & prefs ---------- */
 let tab='drill';
@@ -765,11 +767,12 @@ $('#cYes').onclick=()=>{const keep={set:S.set,pref:S.pref};S=adopt(keep);save();
 
 /* ---------- rhythm ---------- */
 const RT={on:false,ctx:null,prompts:[],score:0,combo:0,maxc:0,tier:1,perf:0,good:0,off:0,miss:0,total:32,made:0,parts:[],pulse:0,lastBeat:-1,recent:[],voice:false};
-const TIERS=[0,4,10,18,30],TNAME=['Taiko','Shime drum','Bass','Shamisen','Flute · fever'];
+const TIERS=[0,4,10,18,30],TNAME=['Taiko','Shaker','Bass','Koto','Bells · fever'];
 const tierFor=c=>{let t=1;TIERS.forEach((v,i)=>{if(c>=v)t=i+1});return t};
-const nf=s=>146.83*2**(s/12),SC=[-12,-11,-7,-5,-4,0,1,5,7,8,12,13,17,19,20];
-const ROOTS=[0,-4,-7,-5],ARP=[5,7,9,7,10,9,7,9,5,7,9,11,10,9,7,6];
-const MEL=[[[0,10,6],[6,9,2],[8,8,4],[12,7,4]],[[0,8,8],[8,6,4],[12,7,4]],[[0,9,4],[4,10,4],[8,12,6],[14,11,2]],[[0,10,12],[12,9,4]]];
+const nf=s=>146.83*2**(s/12);
+const CH=[{root:-12,tones:[0,4,7,12]},{root:-15,tones:[-3,0,4,9]},{root:-7,tones:[-5,-1,2,7]},{root:-5,tones:[-3,1,4,9]}];
+const ARP2=[0,2,1,3,2,1,3,2];
+const MEL2=[[[0,7,4],[4,9,2],[6,7,2],[8,4,4],[12,2,4]],[[0,4,6],[6,2,2],[8,0,4],[12,2,4]],[[0,7,4],[4,9,4],[8,12,6],[14,9,2]],[[0,7,6],[6,4,2],[8,2,8]]];
 function ac(){if(RT.ctx)return RT.ctx;const C=window.AudioContext||window.webkitAudioContext;const c=RT.ctx=new C();RT.master=c.createGain();RT.master.gain.value=.85;const k=c.createDynamicsCompressor();RT.master.connect(k);k.connect(c.destination);
  RT.lay=[0,1,2,3,4].map(i=>{const g=c.createGain();g.gain.value=i?0:1;g.connect(RT.master);return g});RT.fxOut=c.createGain();RT.fxOut.connect(RT.master);
  const n=c.sampleRate;RT.noise=c.createBuffer(1,n,n);const d=RT.noise.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return c}
@@ -778,19 +781,22 @@ function osc(type,f,t,dur,out,pk,a=.004,f2){const c=RT.ctx,o=c.createOscillator(
 function nz(t,dur,out,pk,type,freq,q=1){const c=RT.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=RT.noise;f.type=type;f.frequency.value=freq;f.Q.value=q;env(g,t,.002,pk,dur);s.connect(f);f.connect(g);g.connect(out);s.start(t,Math.random()*.5);s.stop(t+dur+.05)}
 const don=(t,o,v=1)=>{osc('sine',125,t,.5,o,.95*v,.003,46);osc('triangle',250,t,.08,o,.2*v,.002,120);nz(t,.09,o,.35*v,'lowpass',700)};
 const ka=(t,o,v=1)=>{nz(t,.04,o,.4*v,'bandpass',2800,4);osc('square',1100,t,.025,o,.05*v)};
-const shime=(t,o,v=1)=>{osc('sine',460,t,.07,o,.32*v,.002,330);nz(t,.03,o,.14*v,'highpass',3500)};
-function bassN(t,f,o){const c=RT.ctx,x=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain();x.type='sawtooth';x.frequency.value=f;lp.type='lowpass';lp.frequency.setValueAtTime(1000,t);lp.frequency.exponentialRampToValueAtTime(160,t+.25);env(g,t,.008,.32,.38);x.connect(lp);lp.connect(g);g.connect(o);x.start(t);x.stop(t+.45)}
-function pluck(t,f,o){const c=RT.ctx,x=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain();x.type='sawtooth';x.frequency.value=f;lp.type='lowpass';lp.Q.value=7;lp.frequency.setValueAtTime(4200,t);lp.frequency.exponentialRampToValueAtTime(380,t+.16);env(g,t,.002,.2,.2);x.connect(lp);lp.connect(g);g.connect(o);x.start(t);x.stop(t+.26)}
-function flute(t,f,d,o){const c=RT.ctx,x=c.createOscillator(),l=c.createOscillator(),lg=c.createGain(),g=c.createGain();x.type='triangle';x.frequency.value=f;l.frequency.value=5.2;lg.gain.value=f*.013;l.connect(lg);lg.connect(x.frequency);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.26,t+.07);g.gain.setValueAtTime(.26,t+d*.75);g.gain.exponentialRampToValueAtTime(.0001,t+d);x.connect(g);g.connect(o);x.start(t);l.start(t);x.stop(t+d+.05);l.stop(t+d+.05);nz(t,.1,o,.05,'bandpass',f*2,2)}
-const clap=(t,o)=>{for(let i=0;i<3;i++)nz(t+i*.011,.07,o,.22,'bandpass',1500,1.4)};
-function playStep(i,t){const L=RT.lay,s=i%16,bar=Math.floor(i/16),root=ROOTS[bar%4],st=RT.st;
- if(bar===0){if(s%4===0)don(t,L[0],s?.7:1);return}
- if(s===0)don(t,L[0]);if(s===8)don(t,L[0],.45);if(s===12)ka(t,L[0]);if(s===14)ka(t,L[0],.6);if(s===10)don(t,L[0],.35);
- if(s%2===0&&s)shime(t,L[1],s%4===0?.8:.5);if(s===15)shime(t,L[1],.4);
- if([0,3,6,10,11].includes(s))bassN(t,nf(root-12+(s===6?7:s===11?12:0)),L[2]);
- pluck(t,nf(SC[ARP[s]]+root),L[3]);
- for(const [ms,deg,len] of MEL[bar%4])if(ms===s)flute(t,nf(SC[deg]+(bar%8>3?12:0)),len*st*.95,L[4]);
- if(s===4||s===12)clap(t,L[4])}
+const KSC={};
+function ksBuf(f){const k=Math.round(f*10);if(KSC[k])return KSC[k];const c=RT.ctx,sr=c.sampleRate,N=Math.max(2,Math.round(sr/f)),len=Math.floor(sr*1.3),b=c.createBuffer(1,len,sr),d=b.getChannelData(0),q=new Float32Array(N);
+ let prev=0;for(let i=0;i<N;i++){const r=Math.random()*2-1;q[i]=prev=prev*.5+r*.5}let p=0;for(let i=0;i<len;i++){const nx=(p+1)%N,v=q[p];d[i]=v;q[p]=.5*(v+q[nx])*.9965;p=nx}return KSC[k]=b}
+function koto(t,f,o,v=.3){const c=RT.ctx,s=c.createBufferSource(),g=c.createGain(),lp=c.createBiquadFilter();s.buffer=ksBuf(f);lp.type='lowpass';lp.frequency.value=3400;g.gain.value=v;s.connect(lp);lp.connect(g);g.connect(o);s.start(t);s.stop(t+1.3)}
+function bell(t,f,d,o,v=.13){const c=RT.ctx,car=c.createOscillator(),mod=c.createOscillator(),mg=c.createGain(),g=c.createGain();car.frequency.value=f;mod.frequency.value=f*3.5;mg.gain.setValueAtTime(f*1.6,t);mg.gain.exponentialRampToValueAtTime(f*.03,t+.45);mod.connect(mg);mg.connect(car.frequency);env(g,t,.004,v,Math.max(.6,d*1.2));car.connect(g);g.connect(o);car.start(t);mod.start(t);car.stop(t+d*1.2+.7);mod.stop(t+d*1.2+.7)}
+function pad(t,notes,d,o){const c=RT.ctx;for(const s of notes)for(const det of [-7,7]){const x=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain();x.type='triangle';x.frequency.value=nf(s);x.detune.value=det;lp.type='lowpass';lp.frequency.value=1100;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.03,t+d*.3);g.gain.linearRampToValueAtTime(.0001,t+d);x.connect(lp);lp.connect(g);g.connect(o);x.start(t);x.stop(t+d+.05)}}
+function sub(t,f,d,o){osc('sine',f,t,d,o,.45,.012);osc('triangle',f*2,t,d*.6,o,.07,.012)}
+const shaker=(t,o,v)=>nz(t,.045,o,.08*v,'highpass',6500,.7);
+function playStep(i,t){const L=RT.lay,s=i%16,bar=Math.floor(i/16),ch=CH[bar%4],st=RT.st;
+ if(bar===0){if(s%4===0)don(t,L[0],s?.6:.9);return}
+ if(s===0)don(t,L[0],.9);if(s===8)don(t,L[0],.45);if(s===6||s===14)ka(t,L[0],.45);
+ shaker(t,L[1],s%4===2?1:s%2?.4:.65);
+ if(s===0||s===8)sub(t,nf(ch.root),st*7,L[2]);if(s===14)sub(t,nf(ch.root+7),st*2,L[2]);
+ if(s%2===0)koto(t,nf(ch.tones[ARP2[s/2]]+12),L[3]);
+ if(s===0)pad(t,ch.tones.slice(0,3).map(x=>x+12),st*16,L[4]);
+ for(const [ms,deg,len] of MEL2[bar%4])if(ms===s)bell(t,nf(deg+12),len*st,L[4])}
 function setLayers(){const c=RT.ctx;RT.lay.forEach((g,i)=>g.gain.setTargetAtTime(i<RT.tier?1:0,c.currentTime,.12));
  $('#rLayers').innerHTML=TNAME.map((n,i)=>`<span class="${i<RT.tier?'on':''}">${n}</span>`).join('');$('#rStage').dataset.tier=RT.tier;$('#rMult').textContent='×'+RT.tier}
 function heardNow(perfMs){const c=RT.ctx,lat=c.outputLatency||c.baseLatency||0;if(c.getOutputTimestamp){const o=c.getOutputTimestamp();if(o.contextTime&&o.performanceTime)return o.contextTime+((perfMs??performance.now())-o.performanceTime)/1000}return c.currentTime-lat-((performance.now()-(perfMs??performance.now()))/1000)}
@@ -864,7 +870,7 @@ function rIntro(){
 const KONAMI=['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowright','arrowleft','arrowright','b','a'];let kseq=[];
 function konami(k){kseq=[...kseq,k].slice(-10);if(kseq.join()!==KONAMI.join())return false;kseq=[];RT.cheat=!RT.cheat;
  $('#rCheat').hidden=!RT.cheat;$('#rRes').textContent=RT.cheat?'Cheat mode on: the full band plays from the start and the drum hits itself perfectly. Enter the code again to turn it off.':'Cheat mode off.';
- const c=ac();c.resume&&c.resume();const t=c.currentTime+.05;if(RT.cheat){don(t,RT.fxOut);don(t+.15,RT.fxOut);ka(t+.3,RT.fxOut);[0,2,4,5].forEach((d,i)=>pluck(t+.45+i*.09,nf(SC[d+6]),RT.fxOut))}else ka(t,RT.fxOut);return true}
+ const c=ac();c.resume&&c.resume();const t=c.currentTime+.05;if(RT.cheat){don(t,RT.fxOut);don(t+.15,RT.fxOut);ka(t+.3,RT.fxOut);[0,4,7,12].forEach((d,i)=>koto(t+.45+i*.09,nf(d+12),RT.fxOut))}else ka(t,RT.fxOut);return true}
 $('#rGo').onclick=()=>{RT.focus=null;RT.total=32;rStart()};
 $('#rFocus').onclick=()=>{RT.focus=RT.missed;RT.total=Math.max(8,RT.missed.length*3);rStart()};
 $('#rOff').oninput=e=>{S.pref.roff=+e.target.value;$('#rOffV').textContent=(S.pref.roff>0?'+':'')+S.pref.roff+' ms';save()};
