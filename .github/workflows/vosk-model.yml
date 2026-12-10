@@ -23,6 +23,13 @@ jobs:
           # keep the vocabulary list too, so the app can check which kana the model knows
           find unpacked -name "words.txt" -exec cp {} models/vosk-model-small-ja-0.22.words.txt \; || true
           ls -la models
+      - name: Fetch the vosk-browser library (Apache 2.0) from npm
+        run: |
+          curl -sSL --fail -o vb.tgz "https://registry.npmjs.org/vosk-browser/-/vosk-browser-0.0.8.tgz"
+          tar -xzf vb.tgz
+          cp package/dist/vosk.js models/vosk.js
+          cp package/LICENSE models/vosk-browser-LICENSE 2>/dev/null || true
+          ls -la models
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

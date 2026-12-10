@@ -132,14 +132,14 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
    </div>
    <div id="dPick" class="opts" hidden></div><button class="lnk" id="dAll" hidden>Play all four</button>
    <div id="dVoice" hidden>
-    <div id="vmCalBar" class="calbar"><p class="note" id="vmCalInfo"></p><button class="btn alt" id="vmCalGo">Calibrate my voice</button> <button class="lnk" id="vmCalCopy" hidden>Use my phone calibration here</button></div>
+    <div id="vmCalBar" class="calbar" hidden><p class="note" id="vmCalInfo"></p><button class="btn alt" id="vmCalGo">Calibrate my voice</button> <button class="lnk" id="vmCalCopy" hidden>Use my phone calibration here</button></div>
     <div id="vmCal" class="calbar" hidden><p class="note">Calibrating <strong id="vmCalStep"></strong>. Listen to the native recording, then say it the same way.</p>
      <div class="row"><button class="btn alt" id="vmCalPlay">Hear it again</button><button class="btn alt" id="vmCalKeep" hidden>Keep anyway</button><button class="btn alt" id="vmCalSkip">Skip this one</button><button class="btn alt" id="vmCalEnd">Finish for now</button></div></div>
     <div class="row"><button class="btn" id="vmMic">Start listening</button><button class="btn alt" id="vmSkip">Skip</button></div>
     <div class="lvl" aria-hidden="true"><i id="vmLvl"></i></div>
     <p id="vmMsg" role="status"></p>
-    <details class="vmd"><summary>What it heard</summary><canvas id="vmWave"></canvas><ol id="vmRank"></ol><button class="btn alt" id="vmSave" hidden>Save my attempts</button> <button class="lnk" id="vmCalReset" hidden>Reset my voice calibration</button><span id="vmCalConf" hidden> Delete your recordings for this learner? <button class="lnk" id="vmCalYes">Delete</button> <button class="lnk" id="vmCalNo">Keep</button></span><p class="note">Lower numbers are closer matches. Your attempt is compared with the native recording of every sound in your practice set; it counts as right if the kana you were shown comes first, or a close second.</p></details>
-    <p class="note">Beta. Compares your voice with the native recordings and, once calibrated, with your own; works best in a quiet room. Answers in this mode don't count toward your chart.</p>
+    <details class="vmd"><summary>What it heard</summary><canvas id="vmWave"></canvas><ol id="vmRank"></ol><button class="btn alt" id="vmSave" hidden>Save my attempts</button> <button class="lnk" id="vmCalReset" hidden>Reset my voice calibration</button><span id="vmCalConf" hidden> Delete your recordings for this learner? <button class="lnk" id="vmCalYes">Delete</button> <button class="lnk" id="vmCalNo">Keep</button></span><p class="note">What the speech model recognised, with its confidence.</p></details>
+    <p class="note">Beta. Uses a small Japanese speech model (Vosk) that runs on this device, listening only for the kana in your practice set. Answers in this mode don't count toward your chart.</p>
    </div>
    <div class="fb" id="dFb" aria-live="polite"></div>
    <div class="meta" id="dStats"></div>
@@ -707,7 +707,7 @@ function setScript(v){const rows=sc=>S.set.filter(x=>x[0]===sc).map(x=>x.slice(2
 /* ---------- drill ---------- */
 const D={cur:null,t0:0,miss:false,recent:[],n:0,ok:0,ms:[],streak:0,lock:false,swallow:0};
 function timer(id){const i=$(id);i.classList.remove('go');void i.offsetWidth;i.classList.add('go')}
-function dNext(){scriptUI();if(VM.calMode)return;let P=pool();if(S.pref.drill==='say'&&VM.mine&&vmCalCount()){const c=P.filter(x=>VM.mine[x.r]);if(c.length)P=c}$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
+function dNext(){scriptUI();if(VM.calMode)return;let P=pool();$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
  if(!P.length){D.cur=null;$('#dGlyph').textContent='?';$('#dHint').textContent='Tick some rows in the Chart tab to start.';return}
  const it=choose(P,D.recent);D.recent=[it.k,...D.recent].slice(0,Math.min(4,P.length-1));Object.assign(D,{cur:it,miss:false,lock:false,t0:performance.now()});
  const pick=S.pref.drill==='pick',hear=S.pref.drill==='hear',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
@@ -1013,7 +1013,7 @@ function vmBlock(b){let s=0;for(const v of b)s+=v*v;const r=Math.sqrt(s/b.length
   if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12){vmSay('Listening… say the kana.');return}vmDone(sp,nz)}}}
 VM.log=[];
 async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
- try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}const rk=await vmRank(s16,n16,VM.cands);
+ try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}await vkLoad();const res=await vkRecognize(s16);if(VM.item!==it)return;const v=vkShow(res,s16);const rk=null;VM.log.push({target:it.k,r:it.r,rank:null,heard:v.heard,conf:v.conf,raw:res.map(r=>r.text).join(' | '),s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();return;
   VM.log.push({target:it.k,r:it.r,rank:rk?rk.slice(0,6).map(x=>({k:x.k,r:BYK[x.k].r,d:+x.d.toFixed(3)})):null,s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();
   if(VM.item!==it)return;if(!rk){vmSay('That was too short. Try again.');return}vmShow(rk,s16)}
  catch(e){vmSay('Matching failed. Try again.')}finally{VM.busy=false}}
@@ -1024,12 +1024,12 @@ function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=r
  D.n++;if(ok){if(pos===0&&VM.mine&&VM.mine[it.r]&&rk.length>1&&rk[1].d>=top.d*1.08)vmAddTemplate(it.r,s16);D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
  else{D.streak=0;const h=BYK[top.k].r;vmSay(`Sounded closer to "${h}". Try again, or tap Skip.`);dStats()}}
 async function vmPreload(){const ks=vmCands({k:'あ',r:'a'},true);let n=0;const todo=ks.filter(k=>!VM.refs[clipFile(k)]);if(!todo.length)return;vmSay(`Loading the native recordings… 0/${todo.length}`);await Promise.all(todo.map(k=>refFeat(k).then(()=>{n++;if(n%8===0||n===todo.length)vmSay(n===todo.length?(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.'):`Loading the native recordings… ${n}/${todo.length}`)}).catch(()=>{})))}
-function vmNew(it){VM.item=it;VM.cands=vmCands(it);vmPreload();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');$('#vmRank').innerHTML='';const cv=$('#vmWave');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
+function vmNew(it){VM.item=it;VM.cands=vmCands(it);vkLoad().then(vkGrammar).catch(()=>{});vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');$('#vmRank').innerHTML='';const cv=$('#vmWave');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
 function wav16(x){const n=x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,FS,true);v.setUint32(28,FS*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 function vmSaveUI(){const n=VM.log.length;$('#vmSave').hidden=!n;$('#vmSave').textContent=`Save my attempts (${n})`}
-$('#vmSave').onclick=()=>{const out={app:'kana-again-voice',v:1,ua:navigator.userAgent,sr:FS,attempts:VM.log.map(a=>({target:a.target,romaji:a.r,ranking:a.rank,time:a.t,wav:wav16(a.s16),noiseWav:a.n16?wav16(a.n16):null}))};
+$('#vmSave').onclick=()=>{const out={app:'kana-again-voice',v:1,ua:navigator.userAgent,sr:FS,attempts:VM.log.map(a=>({target:a.target,romaji:a.r,ranking:a.rank,time:a.t,heard:a.heard,confidence:a.conf,rawText:a.raw,wav:wav16(a.s16),noiseWav:a.n16?wav16(a.n16):null}))};
  const bl=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(bl);a.download=`kana-voice-attempts-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('#vmMic').onclick=()=>VM.on?vmStop():vmStart();
 $('#vmSkip').onclick=()=>{bigAns('#dAns',VM.item?VM.item.r:null);setTimeout(dNext,700)};
@@ -1048,7 +1048,7 @@ const vmCalCount=()=>Object.keys(VM.mine||{}).length;
 async function vmLoadMine(){let v=await vGet(vKey());if(!v&&MIC==='phone'){const old=await vGet(who);if(old){await vPut(vKey(),old);await vDel(who);v=old}}VM.otherCal=!!(await vGet(vKey(who,MIC==='phone'?'computer':'phone')));VM.calData=v&&v.items?v:{v:1,items:{}};VM.mine={};for(const [r,arr] of Object.entries(VM.calData.items))if(arr.length)VM.mine[r]=arr.map(a=>featOf(i16toF(a)));vmCalUI();if(S.pref.drill==='say'&&!VM.calMode&&(tab==='drill'||vmCalCount()&&D.cur&&!VM.mine[D.cur.r]))dNext()}
 async function vmAddTemplate(r,x16,replace){const t=fToI16(trimSig(x16));let arr=replace?[]:(VM.calData.items[r]||[]);arr=[...arr,t];while(arr.length>4)arr.splice(2,1);  // the two native-checked calibration takes are always kept; later practice attempts rotate
  VM.calData.items[r]=arr;VM.mine[r]=arr.map(a=>featOf(i16toF(a)));await vPut(vKey(),VM.calData);vmCalUI()}
-function vmCalUI(){const all=vmSounds(),done=all.filter(x=>VM.mine&&VM.mine[x.r]).length;
+function vmCalUI(){$('#vmCalBar').hidden=true;$('#vmCalReset').hidden=true;return;const all=vmSounds(),done=all.filter(x=>VM.mine&&VM.mine[x.r]).length;
  const dev=MIC==='phone'?'this phone':'this computer';$('#vmCalCopy').hidden=!!vmCalCount()||!VM.otherCal;$('#vmCalCopy').textContent=MIC==='phone'?'Use my computer calibration here':'Use my phone calibration here';
  $('#vmCalInfo').textContent=vmCalCount()?`Your voice on ${dev}: ${done} of ${all.length} sounds in your practice set calibrated.`:'Calibrate your voice first for much better accuracy. You say each kana twice after hearing it. It takes about 5 to 8 minutes, and you can do part now and the rest later.'+(MIC==='computer'?' A headset or earbud microphone works best.':'');
  $('#vmCalGo').textContent=!vmCalCount()?'Calibrate my voice':done<all.length?'Continue calibrating':'Redo calibration';$('#vmCalReset').hidden=!vmCalCount()}
@@ -1076,6 +1076,27 @@ async function voiceExport(n){const sets={};for(const c of ['phone','computer'])
 async function voiceImport(n,vx){if(!vx)return 0;const sets=vx.sets||(vx.items?{phone:{items:vx.items}}:{});let here=0,other=0;
  for(const c of ['phone','computer']){const st=sets[c];if(!st||!st.items)continue;const items={};for(const [r,a] of Object.entries(st.items))if(Array.isArray(a))items[String(r).slice(0,6)]=a.slice(0,4).map(b64i16);await vPut(vKey(n,c),{v:1,items});if(c===MIC)here=Object.keys(items).length;else other=Object.keys(items).length}return here||(other?-other:0)}
 vmLoadMine();
+/* ---------- Vosk engine (beta): small Japanese model, grammar limited to the kana in your practice set ---------- */
+const VO={model:null,rec:null,loading:null,map:{},gram:'',got:[],res:null,tm:0};
+const VOSK_JS='https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js',VOSK_MODEL='models/vosk-model-small-ja-0.22.tar.gz';
+function loadScript(u){return new Promise((res,rej)=>{if(window.Vosk)return res();const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('Could not load the speech library.'));document.head.appendChild(s)})}
+async function vkLoad(){if(VO.model)return VO.model;if(!VO.loading)VO.loading=(async()=>{
+  vmSay('Loading the Japanese speech model. About 50 MB the first time, then it stays on this device…');
+  await loadScript('models/vosk.js').catch(()=>loadScript(VOSK_JS));const m=await Vosk.createModel(VOSK_MODEL);VO.model=m;vkGrammar();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');return m})();
+ try{return await VO.loading}catch(e){VO.loading=null;vmSay((e&&e.message)||'Could not load the speech model.');throw e}}
+function vkGrammar(){if(!VO.model)return;const words=[],map={};for(const x of vmSounds()){const h=hira(x.k);for(const w of [h,kata(h)])if(!map[w]){map[w]=x.r;words.push(w)}}
+ const g=words.join();if(g===VO.gram&&VO.rec)return;VO.gram=g;VO.map=map;words.push('[unk]');
+ if(VO.rec){try{VO.rec.remove()}catch(e){}}VO.rec=new VO.model.KaldiRecognizer(FS,JSON.stringify(words));VO.rec.setWords(true);
+ VO.rec.on('result',m=>{const r=m.result||{};if(r.text)VO.got.push(r);clearTimeout(VO.tm);VO.tm=setTimeout(()=>{const f=VO.res;VO.res=null;if(f)f(VO.got.splice(0))},180)})}
+function vkRecognize(s16){vkGrammar();return new Promise((res,rej)=>{VO.got=[];VO.res=res;try{VO.rec.acceptWaveformFloat(Float32Array.from(s16),FS);VO.rec.retrieveFinalResult()}catch(e){VO.res=null;rej(e)}
+ setTimeout(()=>{if(VO.res===res){VO.res=null;res(VO.got.splice(0))}},6000)})}
+function vkShow(results,s16){const it=VM.item,words=results.flatMap(r=>r.result||[{word:r.text,conf:1}]).filter(w=>w.word&&w.word!=='[unk]');
+ const first=words.find(w=>VO.map[w.word]);const heard=first?VO.map[first.word]:null,conf=first?first.conf:0;
+ $('#vmRank').innerHTML=words.length?words.map(w=>`<li class="${VO.map[w.word]===it.r?'me':''}"><span class="k">${esc(w.word)}</span> ${esc(VO.map[w.word]||'?')}<i style="width:${Math.round(100*(w.conf||0))}%"></i><em>${Math.round(100*(w.conf||0))}%</em></li>`).join(''):'<li>Nothing recognised as a kana.</li>';
+ const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
+ if(!heard){vmSay("Didn't catch a kana. Say it again.");return {heard:null,conf:0}}
+ D.n++;if(heard===it.r){D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
+ else{D.streak=0;vmSay(`Heard "${heard}". Try again, or tap Skip.`);dStats()}return {heard,conf}}
 /* ---------- keys ---------- */
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
  if(tab==='drill'&&S.pref.drill==='say'&&e.key===' '&&!e.repeat&&!inInput&&e.target.tagName!=='TEXTAREA'&&!e.target.closest('button,summary,select')){e.preventDefault();VM.on?vmStop():vmStart();return}
