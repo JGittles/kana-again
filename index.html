@@ -100,6 +100,11 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 .opt{position:relative;height:104px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font:600 56px/1 var(--kf),serif}
 .opt small{position:absolute;left:10px;top:8px;font:500 13px/1 "Zen Kaku Gothic New",sans-serif;color:var(--mute)}
 .opt.snd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ai2)}.opt.snd svg{width:30px;height:30px}.opt.snd .rr{font:700 22px/1.1 'Zen Kaku Gothic New',sans-serif;color:var(--ink)}.opt.snd.sel{border-color:var(--ai2);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai2) 30%,transparent)}.opt.snd.play svg{transform:scale(1.18)}.opt.snd .who{position:absolute;top:6px;right:12px;font:600 20px/1 var(--kf),serif;color:var(--ink)}
+.lvl{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:14px 0 6px}.lvl i{display:block;height:100%;width:0;background:var(--ai2)}
+#vmMsg{font-size:18px;min-height:28px;margin:6px 0}.vmd{margin:6px 0 10px}.vmd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ai2)}
+#vmWave{display:block;width:100%;height:60px;color:var(--ai2);background:var(--soft);border-radius:8px}
+#vmRank{list-style:none;padding:0;margin:10px 0}#vmRank li{display:grid;grid-template-columns:auto 3em 1fr 3.5em;gap:8px;align-items:center;padding:4px 0;font-size:15px}
+#vmRank li .k{font-size:22px}#vmRank li i{display:block;height:8px;border-radius:4px;background:var(--line)}#vmRank li.me i{background:var(--ai2)}#vmRank li.me{font-weight:700}#vmRank em{font-style:normal;color:var(--mute);text-align:right}
 .opt.good{border-color:var(--ai2);background:var(--le)}.opt.bad{border-color:var(--shu);background:var(--wk)}
 .meta{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .meta strong{color:var(--ink);font-weight:500}
@@ -109,7 +114,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 <main class="wrap">
 <section id="drill" class="panel">
  <div class="bar">
-  <div class="seg" data-p="drill"><button data-v="type">Type sound</button><button data-v="pick">Pick kana</button><button data-v="hear">Match sound</button></div>
+  <div class="seg" data-p="drill"><button data-v="type">Type sound</button><button data-v="pick">Pick kana</button><button data-v="hear">Match sound</button><button data-v="say" id="sayBtn" hidden>Say it</button></div>
   <div class="seg" id="dScript"><button data-s="h">Hiragana</button><button data-s="k">Katakana</button><button data-s="hk">Both</button></div>
   <span class="note" id="dPool"></span>
  </div>
@@ -125,6 +130,13 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
     <div class="prev k" id="dPrev" aria-live="polite"></div>
    </div>
    <div id="dPick" class="opts" hidden></div><button class="lnk" id="dAll" hidden>Play all four</button>
+   <div id="dVoice" hidden>
+    <div class="row"><button class="btn" id="vmMic">Start listening</button><button class="btn alt" id="vmSkip">Skip</button></div>
+    <div class="lvl" aria-hidden="true"><i id="vmLvl"></i></div>
+    <p id="vmMsg" role="status"></p>
+    <details class="vmd"><summary>What it heard</summary><canvas id="vmWave"></canvas><ol id="vmRank"></ol><p class="note">Lower numbers are closer matches. Your attempt is compared with the native recording of every sound in your practice set; it counts as right if the kana you were shown comes first, or a close second.</p></details>
+    <p class="note">Beta. Compares your voice with the native recordings; works best in a quiet room. Answers in this mode don't count toward your chart.</p>
+   </div>
    <div class="fb" id="dFb" aria-live="polite"></div>
    <div class="meta" id="dStats"></div>
    <div class="chips" id="dWeak"></div>
@@ -669,13 +681,13 @@ function say(t,force){if(!force&&S.pref.audio!=='1')return;stopAll();if(BYK[t]){
 $('#aTest').onclick=()=>{audMsg('');say('あ',true);setTimeout(()=>say('かな',true),900)};
 /* ---------- tabs & prefs ---------- */
 let tab='drill';
-function show(t){if(!['drill','read','rhythm','chart'].includes(t))t='drill';if(t!=='rhythm'&&typeof rStop==='function'&&RT.on)rStop(true);tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(!isPhone()){if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}}
+function show(t){if(t!=='drill'&&typeof vmStop==='function')vmStop();if(!['drill','read','rhythm','chart'].includes(t))t='drill';if(t!=='rhythm'&&typeof rStop==='function'&&RT.on)rStop(true);tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(!isPhone()){if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}}
 $$('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const FONTS={pen:'"Klee One"',print:'"Zen Kaku Gothic New"',mincho:'"Zen Old Mincho"'};
-function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill==='type';$('#dAll').hidden=S.pref.drill!=='hear'}
+function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';if(S.pref.drill==='say'&&!voiceOK())S.pref.drill='type';$('#sayBtn').hidden=!voiceOK();$('#dVoice').hidden=S.pref.drill!=='say';$('#dPick').hidden=S.pref.drill==='type'||S.pref.drill==='say';$('#dAll').hidden=S.pref.drill!=='hear'}
 $$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=g.dataset.p;if(S.pref[p]===b.dataset.v)return;S.pref[p]=b.dataset.v;save();applyPrefs();
- if(p==='audio'){if(RT.ctx)RT.master.gain.setTargetAtTime(S.pref.audio==='1'?.7:0,RT.ctx.currentTime,.03);if(S.pref.audio!=='1')stopAll()}if(p==='rbpm'||p==='rdir'){if(RT.on)rStop(true);rIntro()}if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
+ if(p==='audio'){if(RT.ctx)RT.master.gain.setTargetAtTime(S.pref.audio==='1'?.7:0,RT.ctx.currentTime,.03);if(S.pref.audio!=='1')stopAll()}if(p==='rbpm'||p==='rdir'){if(RT.on)rStop(true);rIntro()}if(p==='drill'){if(b.dataset.v!=='say')vmStop();dNext()}if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
 $('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
 
 /* ---------- marks ---------- */
@@ -695,9 +707,9 @@ function dNext(){scriptUI();const P=pool();$('#dPool').textContent=P.length?`${P
  if(!P.length){D.cur=null;$('#dGlyph').textContent='?';$('#dHint').textContent='Tick some rows in the Chart tab to start.';return}
  const it=choose(P,D.recent);D.recent=[it.k,...D.recent].slice(0,Math.min(4,P.length-1));Object.assign(D,{cur:it,miss:false,lock:false,t0:performance.now()});
  const pick=S.pref.drill==='pick',hear=S.pref.drill==='hear',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
- $('#dHint').textContent=hear?'Which sound is this kana? Tap a sound to hear it, tap it again to choose. Keys: 1–4 listen, Enter chooses.':pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
+ $('#dHint').textContent=S.pref.drill==='say'?'Say this kana out loud.':hear?'Which sound is this kana? Tap a sound to hear it, tap it again to choose. Keys: 1–4 listen, Enter chooses.':pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
  timer('#dTb');$('#dFb').textContent='';bigAns('#dAns',null);
- if(hear){renderOpts(it,P,true);D.sel=null}else if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}}
+ if(S.pref.drill==='say'){vmNew(it)}else if(hear){renderOpts(it,P,true);D.sel=null}else if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}}
 function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,D.ms.length)/1000).toFixed(2):'–';
  $('#dStats').innerHTML=`Streak <strong>${D.streak}</strong> · <strong>${acc}%</strong> right this session · <strong>${avg} s</strong> average lately · <strong>${S.days[today()]||0}</strong> reps today${dayStreak()>1?` · <strong>${dayStreak()}</strong>-day run`:''}`;
  const weak=pool().filter(it=>st(it.k).n&&lvl(it.k)!=='flu').sort((a,b)=>weight(b)-weight(a)).slice(0,6);
@@ -929,6 +941,72 @@ rIntro();
   if(open){clearTimeout(tm);tm=setTimeout(()=>{const t=tab==='drill'?$('#drill .sq'):$('#wStrip');if(!t)return;const r=t.getBoundingClientRect();window.scrollBy({top:r.top-(vv?vv.offsetTop:0)-6,behavior:was?'smooth':'auto'})},60)}};
  if(vv)vv.addEventListener('resize',fit);window.addEventListener('resize',fit);
  document.addEventListener('focusin',()=>{fit();setTimeout(fit,350)});document.addEventListener('focusout',()=>setTimeout(fit,100))}
+/* ---------- voice match (beta, phones only) ---------- */
+const VM={on:false,ctx:null,refs:{},busy:false,mute:0,item:null,cands:[],level:0};
+const voiceOK=()=>(isPhone()||/[?&]voice/.test(location.search))&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+const FS=16000,FL=400,HOP=160,NFFT=512,WARPS=[.86,.92,1,1.08,1.16];
+const HAM=Float32Array.from({length:FL},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(FL-1)));
+const TW={c:Float32Array.from({length:NFFT/2},(_,i)=>Math.cos(-2*Math.PI*i/NFFT)),s:Float32Array.from({length:NFFT/2},(_,i)=>Math.sin(-2*Math.PI*i/NFFT))};
+const REV=Uint16Array.from({length:NFFT},(_,i)=>{let x=i,y=0;for(let k=0;k<9;k++){y=(y<<1)|(x&1);x>>=1}return y});
+function powspec(fr){const re=new Float32Array(NFFT),im=new Float32Array(NFFT);for(let i=0;i<FL;i++)re[REV[i]]=fr[i];
+ for(let size=2;size<=NFFT;size<<=1){const h=size>>1,step=NFFT/size;for(let i=0;i<NFFT;i+=size)for(let j=0;j<h;j++){const k=j*step,u=i+j,v=u+h,tr=TW.c[k]*re[v]-TW.s[k]*im[v],ti=TW.s[k]*re[v]+TW.c[k]*im[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti}}
+ const p=new Float32Array(NFFT/2+1);for(let i=0;i<=NFFT/2;i++)p[i]=(re[i]*re[i]+im[i]*im[i])/NFFT;return p}
+const MB={};
+function melbank(w){if(MB[w])return MB[w];const m=f=>2595*Math.log10(1+f/700),im=v=>700*(10**(v/2595)-1),nf=26,lo=m(80),hi=m(7600),pts=[];
+ for(let i=0;i<nf+2;i++)pts.push(im(lo+(hi-lo)*i/(nf+1))*w*NFFT/FS);
+ const fb=[];for(let i=0;i<nf;i++){const a=pts[i],b=pts[i+1],c=pts[i+2],r=new Float32Array(NFFT/2+1);for(let k=0;k<=NFFT/2;k++)r[k]=Math.max(0,Math.min((k-a)/(b-a),(c-k)/(c-b)));fb.push(r)}return MB[w]=fb}
+const DCTM=Array.from({length:12},(_,j)=>Float32Array.from({length:26},(_,n)=>Math.sqrt(2/26)*Math.cos(Math.PI*(j+1)*(2*n+1)/52)));
+function frames(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),pre=new Float32Array(x.length);if(x.length)pre[0]=x[0];for(let i=1;i<x.length;i++)pre[i]=x[i]-.97*x[i-1];
+ const out=[];for(let f=0;f<n;f++){const fr=new Float32Array(FL);for(let i=0;i<FL;i++)fr[i]=(pre[f*HOP+i]||0)*HAM[i];out.push(powspec(fr))}return out}
+const dot=(a,b)=>{let s=0;for(let k=0;k<a.length;k++)s+=a[k]*b[k];return s};
+function mfccFrom(P,w,noise){const fb=melbank(w),N=noise?fb.map(r=>dot(r,noise)):null;
+ const C=P.map(p=>{const L=fb.map((r,i)=>{let s=dot(r,p);if(N)s=Math.max(s-2*N[i],.08*N[i]);return Math.log(s+1e-10)});return DCTM.map(row=>dot(row,L))});
+ const T=C.length,mean=new Array(12).fill(0);C.forEach(c=>c.forEach((v,i)=>mean[i]+=v/T));C.forEach(c=>c.forEach((v,i)=>c[i]=v-mean[i]));
+ return C.map((c,t)=>{const a=C[Math.max(0,t-1)],b=C[Math.min(T-1,t+1)],dv=t>0&&t<T-1?2:1;return Float32Array.from([...c,...c.map((_,i)=>(b[i]-a[i])/dv*2)])})}
+function avgPow(x){const P=frames(x),o=new Float32Array(NFFT/2+1);P.forEach(p=>p.forEach((v,i)=>o[i]+=v/P.length));return o}
+function trimSig(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),e=new Float32Array(n);let mx=1e-9;for(let f=0;f<n;f++){let s=0;for(let i=0;i<FL;i++){const v=x[f*HOP+i]||0;s+=v*v}e[f]=Math.sqrt(s/FL+1e-12);mx=Math.max(mx,e[f])}
+ let a=-1,b=-1;for(let f=0;f<n;f++)if(20*Math.log10(e[f]/mx+1e-9)>-35){if(a<0)a=f;b=f}return a<0?x:x.subarray(Math.max(0,a*HOP-HOP),Math.min(x.length,b*HOP+FL+HOP))}
+function dtwD(A,B){const n=A.length,m=B.length;let pv=new Float64Array(m+1).fill(Infinity),cu=new Float64Array(m+1);pv[0]=0;
+ for(let i=1;i<=n;i++){cu.fill(Infinity);const a=A[i-1];for(let j=1;j<=m;j++){const b=B[j-1];let s=0;for(let k=0;k<24;k++){const d=a[k]-b[k];s+=d*d}cu[j]=Math.sqrt(s)+Math.min(pv[j],cu[j-1],pv[j-1])}[pv,cu]=[cu,pv]}return pv[m]/(n+m)}
+async function to16k(d,sr){if(sr===FS)return d;const oc=new OfflineAudioContext(1,Math.ceil(d.length*FS/sr),FS),b=oc.createBuffer(1,d.length,sr);b.copyToChannel(d,0);const s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
+async function refFeat(k){const f=clipFile(k);if(VM.refs[f])return VM.refs[f];return VM.refs[f]=(async()=>{const r=await fetch('audio/kana/'+f+'.mp3');const oc=new OfflineAudioContext(1,FS,FS);const b=await oc.decodeAudioData(await r.arrayBuffer());
+ const d=b.sampleRate===FS?b.getChannelData(0):await to16k(b.getChannelData(0),b.sampleRate);return mfccFrom(frames(trimSig(d)),1)})()}
+async function vmRank(s16,n16,cands){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),NP=n16&&n16.length>FL*2?avgPow(n16):null,F=WARPS.map(w=>mfccFrom(P,w,NP));
+ const out=[];for(const k of cands){const R=await refFeat(k);let best=Infinity;for(const f of F)best=Math.min(best,dtwD(f,R));out.push({k,d:best})}return out.sort((a,b)=>a.d-b.d)}
+function vmCands(it){const seen=new Set([clipFile(it.k)]),out=[it.k];for(const x of pool()){const f=clipFile(x.k);if(f&&!seen.has(f)){seen.add(f);out.push(x.k)}}return out}
+/* capture + segmentation */
+const cat=a=>{const o=new Float32Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const vmSay=t=>{$('#vmMsg').textContent=t};
+function vmUI(){$('#vmMic').textContent=VM.on?'Stop listening':'Start listening';$('#vmMic').classList.toggle('alt',VM.on)}
+async function vmStart(){if(VM.on)return;try{VM.ctx=VM.ctx||new (window.AudioContext||window.webkitAudioContext)();await VM.ctx.resume();
+  VM.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch(e){vmSay(e&&e.name==='NotAllowedError'?'The microphone is blocked. Allow it for this site in your browser settings.':'Could not start the microphone.');return}
+ const c=VM.ctx,src=c.createMediaStreamSource(VM.ms),sp=c.createScriptProcessor(1024,1,1),z=c.createGain();z.gain.value=0;src.connect(sp);sp.connect(z);z.connect(c.destination);
+ Object.assign(VM,{src,sp,sr:c.sampleRate,blk:Math.round(c.sampleRate*.01),floor:.004,state:'idle',cnt:0,pre:[],on:true});
+ sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);for(let i=0;i<d.length;i+=VM.blk)vmBlock(Float32Array.from(d.subarray(i,Math.min(d.length,i+VM.blk))))};
+ vmUI();vmSay('Listening… say the kana.');vmMeter()}
+function vmStop(){if(!VM.on)return;VM.on=false;try{VM.sp.disconnect();VM.src.disconnect()}catch(e){}if(VM.ms)VM.ms.getTracks().forEach(t=>t.stop());VM.ms=null;$('#vmLvl').style.width='0';vmUI();vmSay('Tap Start listening, then say the kana.')}
+function vmMeter(){if(!VM.on)return;$('#vmLvl').style.width=Math.min(100,Math.sqrt(VM.level)*260)+'%';requestAnimationFrame(vmMeter)}
+function vmBlock(b){let s=0;for(const v of b)s+=v*v;const r=Math.sqrt(s/b.length);VM.level=r;
+ if(performance.now()<VM.mute||VM.busy||!VM.item||S.pref.drill!=='say'){VM.state='idle';VM.pre=[];VM.cnt=0;return}
+ const on=Math.max(VM.floor*4,.012),off=Math.max(VM.floor*2.2,.006);
+ if(VM.state==='idle'){VM.pre.push(b);if(VM.pre.length>45)VM.pre.shift();
+  if(r<on){VM.floor=VM.floor*.97+r*.03;VM.cnt=0}else if(++VM.cnt>=3){VM.state='speech';const k=Math.min(VM.pre.length,18);VM.speech=VM.pre.slice(-k);VM.noise=VM.pre.slice(0,VM.pre.length-k);VM.quiet=0;VM.cnt=0;vmSay('Hearing you…')}}
+ else{VM.speech.push(b);VM.quiet=r<off?VM.quiet+1:0;
+  if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12){vmSay('Listening… say the kana.');return}vmDone(sp,nz)}}}
+async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
+ try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null,rk=await vmRank(s16,n16,VM.cands);
+  if(VM.item!==it)return;if(!rk){vmSay('That was too short. Try again.');return}vmShow(rk,s16)}
+ catch(e){vmSay('Matching failed. Try again.')}finally{VM.busy=false}}
+function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>clipFile(f.k)===clipFile(it.k),pos=rk.findIndex(me),ok=pos===0||(pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
+ $('#vmRank').innerHTML=rk.slice(0,6).map(r=>`<li class="${clipFile(r.k)===clipFile(it.k)?'me':''}"><span class="k">${r.k}</span> ${BYK[r.k].r}<i style="width:${Math.max(4,100*(1-(r.d-top.d)/((worst-top.d)||1)))}%"></i><em>${r.d.toFixed(2)}</em></li>`).join('');
+ const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
+ D.n++;if(ok){D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
+ else{D.streak=0;const h=BYK[top.k].r;vmSay(`Sounded closer to "${h}". Try again, or tap Skip.`);dStats()}}
+async function vmPreload(){const ks=vmCands({k:'あ',r:'a'});let n=0;const todo=ks.filter(k=>!VM.refs[clipFile(k)]);if(!todo.length)return;vmSay(`Loading the native recordings… 0/${todo.length}`);await Promise.all(todo.map(k=>refFeat(k).then(()=>{n++;if(n%8===0||n===todo.length)vmSay(n===todo.length?(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.'):`Loading the native recordings… ${n}/${todo.length}`)}).catch(()=>{})))}
+function vmNew(it){VM.item=it;VM.cands=vmCands(it);vmPreload();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');$('#vmRank').innerHTML='';const cv=$('#vmWave');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
+$('#vmMic').onclick=()=>VM.on?vmStop():vmStart();
+$('#vmSkip').onclick=()=>{bigAns('#dAns',VM.item?VM.item.r:null);setTimeout(dNext,700)};
 /* ---------- keys ---------- */
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
  if(tab==='rhythm'){if(!inInput&&/^Arrow/.test(e.key))e.preventDefault();const typing=e.target.tagName==='TEXTAREA'||(inInput&&e.target.type!=='range');if(!typing&&!e.repeat&&metalCode(e.key.toLowerCase())){e.preventDefault();return}if(RT.on){const i=KMAP[e.key.toLowerCase()];if(i!=null){e.preventDefault();if(!e.repeat)tapAns(i,e.timeStamp)}if(e.key==='Escape')rStop(true)}else if(!typing&&konami(e.key.toLowerCase()))e.preventDefault();else if(e.key===' '&&!inInput&&!e.target.closest('button')){e.preventDefault();RT.focus=null;RT.total=32;rStart()}return}
