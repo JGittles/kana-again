@@ -669,7 +669,7 @@ addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const FONTS={pen:'"Klee One"',print:'"Zen Kaku Gothic New"',mincho:'"Zen Old Mincho"'};
 function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill!=='pick'}
 $$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=g.dataset.p;if(S.pref[p]===b.dataset.v)return;S.pref[p]=b.dataset.v;save();applyPrefs();
- if(p==='rbpm'||p==='rdir'){if(RT.on)rStop(true);rIntro()}if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
+ if(p==='audio'){if(RT.ctx)RT.master.gain.setTargetAtTime(S.pref.audio==='1'?.7:0,RT.ctx.currentTime,.03);if(S.pref.audio!=='1')stopAll()}if(p==='rbpm'||p==='rdir'){if(RT.on)rStop(true);rIntro()}if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
 $('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
 
 /* ---------- marks ---------- */
@@ -780,9 +780,9 @@ const ARP2=[0,2,1,3,2,1,3,2];
 const MEL2=[[[0,7,4],[4,9,2],[6,7,2],[8,4,4],[12,2,4]],[[0,4,6],[6,2,2],[8,0,4],[12,2,4]],[[0,7,4],[4,9,4],[8,12,6],[14,9,2]],[[0,7,6],[6,4,2],[8,2,8]]];
 function metalBus(){const c=RT.ctx;const pre=c.createGain();pre.gain.value=9;const ws=c.createWaveShaper(),n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;cv[i]=Math.tanh(x*3.2)}ws.curve=cv;ws.oversample='4x';
  const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=85;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4600;const pk=c.createBiquadFilter();pk.type='peaking';pk.frequency.value=750;pk.gain.value=-5;pk.Q.value=1;
- const out=c.createGain();out.gain.value=.12;pre.connect(ws);ws.connect(hp);hp.connect(pk);pk.connect(lp);lp.connect(out);out.connect(RT.lay[5]);return pre}
-function ac(){if(RT.ctx)return RT.ctx;const C=window.AudioContext||window.webkitAudioContext;const c=RT.ctx=new C();RT.master=c.createGain();RT.master.gain.value=.7;const k=c.createDynamicsCompressor();RT.master.connect(k);k.connect(c.destination);
- RT.lay=[0,1,2,3,4,5].map(i=>{const g=c.createGain();g.gain.value=i?0:1;g.connect(RT.master);return g});RT.gtr=null;RT.fxOut=c.createGain();RT.fxOut.connect(RT.master);
+ const out=c.createGain();out.gain.value=.12;pre.connect(ws);ws.connect(hp);hp.connect(pk);pk.connect(lp);lp.connect(out);out.connect(RT.lay[5]);out.connect(RT.sting);return pre}
+function ac(){if(RT.ctx)return RT.ctx;const C=window.AudioContext||window.webkitAudioContext;const c=RT.ctx=new C();RT.master=c.createGain();RT.master.gain.value=S.pref.audio==='1'?.7:0;const k=c.createDynamicsCompressor();RT.master.connect(k);k.connect(c.destination);
+ RT.lay=[0,1,2,3,4,5].map(i=>{const g=c.createGain();g.gain.value=i?0:1;g.connect(RT.master);return g});RT.gtr=null;RT.sting=c.createGain();RT.sting.gain.value=0;RT.sting.connect(RT.master);RT.fxOut=c.createGain();RT.fxOut.connect(RT.master);
  const n=c.sampleRate;RT.noise=c.createBuffer(1,n,n);const d=RT.noise.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return c}
 function env(g,t,a,pk,dec){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dec)}
 function osc(type,f,t,dur,out,pk,a=.004,f2){const c=RT.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur*.6);env(g,t,a,pk,dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+a+dur+.05)}
@@ -813,7 +813,7 @@ function playStep(i,t){const L=RT.lay,s=i%16,bar=Math.floor(i/16),ch=CH[bar%4],s
  if(s%2===0)koto(t,nf(ch.tones[ARP2[s/2]]+12),L[3]);
  if(s===0)pad(t,ch.tones.slice(0,3).map(x=>x+12),st*16,L[4]);
  for(const [ms,deg,len] of MEL2[bar%4])if(ms===s)bell(t,nf(deg+12),len*st,L[4])}
-function setLayers(){const c=RT.ctx,on=i=>i<RT.tier||(i===5&&RT.metal);RT.lay.forEach((g,i)=>g.gain.setTargetAtTime(on(i)?1:0,c.currentTime,.12));
+function setLayers(){const c=RT.ctx,on=i=>i<RT.tier||(i===5&&RT.metal);RT.lay.forEach((g,i)=>{g.gain.cancelScheduledValues(c.currentTime);g.gain.setTargetAtTime(on(i)?1:0,c.currentTime,.12)});
  $('#rLayers').innerHTML=TNAME.map((n,i)=>i===5&&!on(5)?'':`<span class="${on(i)?'on':''}">${n}</span>`).join('');$('#rStage').dataset.tier=RT.metal?6:RT.tier;$('#rMult').textContent='×'+RT.tier}
 function heardNow(perfMs){const c=RT.ctx,lat=c.outputLatency||c.baseLatency||0;if(c.getOutputTimestamp){const o=c.getOutputTimestamp();if(o.contextTime&&o.performanceTime)return o.contextTime+((perfMs??performance.now())-o.performanceTime)/1000}return c.currentTime-lat-((performance.now()-(perfMs??performance.now()))/1000)}
 function rOpts(it){const P=pool(),same=x=>x.sc===it.sc;const out=[it.r];const add=r=>{if(out.length<4&&r&&!out.includes(r))out.push(r)};
@@ -876,11 +876,11 @@ function frame(){if(!RT.on&&!RT.parts.length){drawFx();return}RT.raf=requestAnim
 async function rStart(){const P=pool();if(!P.length){$('#rRes').textContent='Tick some rows in the Chart first.';return}
  const c=ac();if(c.state!=='running')await c.resume();
  Object.assign(RT,{on:true,prompts:[],cur:null,score:0,combo:0,maxc:0,tier:1,perf:0,good:0,off:0,miss:0,made:0,lastBeat:-1,recent:[],st:60/(+S.pref.rbpm||100)/4});
- if(RT.cheat){RT.combo=TIERS[4];RT.tier=5}RT.t0=RT.nextT=c.currentTime+.35;RT.step=0;setLayers();
+ if(RT.cheat){RT.combo=TIERS[4];RT.tier=5}RT.t0=RT.nextT=c.currentTime+.35;RT.step=0;RT.sting.gain.cancelScheduledValues(c.currentTime);RT.sting.gain.setValueAtTime(0,c.currentTime);setLayers();
  $('#rStart').hidden=true;$('#rScore').textContent='0';$('#rCombo').textContent='Combo 0';$('#rGlyph').textContent='ドン';$('#rGlyph').className='k two';$('#rOpts').innerHTML='';$('#rJudge').textContent='Get ready…';
  if(callouts()){const P=RT.focus?ITEMS.filter(x=>RT.focus.includes(x.k)):pool();await Promise.race([Promise.all(P.map(x=>loadKb(x.k))),new Promise(r=>setTimeout(r,1500))]);RT.t0=RT.nextT=c.currentTime+.35;RT.step=0}RT.timer=setInterval(sched,25);sched();cancelAnimationFrame(RT.raf);frame()}
 function rStop(abort){if(!RT.on)return;RT.on=false;clearInterval(RT.timer);
- if(RT.ctx){RT.tier=1;RT.lay.forEach((g,i)=>g.gain.setTargetAtTime(i?0:1,RT.ctx.currentTime,.2))}
+ if(RT.ctx){RT.tier=1;RT.lay.forEach((g,i)=>{g.gain.cancelScheduledValues(RT.ctx.currentTime);g.gain.setTargetAtTime(i?0:1,RT.ctx.currentTime,.2)})}
  $('#rStage').dataset.tier=RT.metal?6:1;$('#rCard').style.transform='';save();
  const n=RT.prompts.filter(p=>p.done).length,hits=RT.perf+RT.good+RT.off,key=S.pref.rbpm+'-tap'+(S.pref.rdir==='sk'?'-sk':'');
  if(!abort&&n){const best=RT.cheat||RT.focus?Infinity:S.rhy.best[key]||0;if(RT.score>best){S.rhy.best[key]=RT.score;save()}
@@ -894,8 +894,8 @@ const KONAMI=['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowrigh
 let mseq='';
 function metalCode(k){if(k.length!==1)return false;mseq=(mseq+k).slice(-5);if(mseq!=='metal')return false;mseq='';RT.metal=!RT.metal;S.pref.metal=RT.metal;save();
  const c=ac();c.resume&&c.resume();const t=c.currentTime+.05;
- if(RT.on){setLayers();const J=$('#rJudge');J.textContent=RT.metal?'METAL!':'Metal off';J.classList.remove('pop');void J.offsetWidth;J.classList.add('pop');if(RT.metal)crash(t,RT.lay[5])}
- else{if(RT.metal){RT.lay[5].gain.cancelScheduledValues(t);RT.lay[5].gain.setValueAtTime(1,t);gtr(t,nf(-12),.9,1.2);kick(t,RT.lay[5]);crash(t,RT.lay[5]);RT.lay[5].gain.setValueAtTime(0,t+1.4)}
+ if(RT.on){RT.sting.gain.cancelScheduledValues(t);RT.sting.gain.setValueAtTime(0,t);setLayers();const J=$('#rJudge');J.textContent=RT.metal?'METAL!':'Metal off';J.classList.remove('pop');void J.offsetWidth;J.classList.add('pop');if(RT.metal)crash(t,RT.lay[5])}
+ else{if(RT.metal){const g=RT.sting.gain;g.cancelScheduledValues(t);g.setValueAtTime(1,t);gtr(t,nf(-12),.9,1.2);kick(t,RT.sting);crash(t,RT.sting);g.setValueAtTime(0,t+1.3)}
   $('#rStage').dataset.tier=RT.metal?6:1;$('#rRes').textContent=RT.metal?'Metal unlocked: the secret layer plays from the first beat. Type METAL again to turn it off.':'Metal off. It still unlocks at a 45-hit combo.'}
  return true}
 function konami(k){kseq=[...kseq,k].slice(-10);if(kseq.join()!==KONAMI.join())return false;kseq=[];RT.cheat=!RT.cheat;
