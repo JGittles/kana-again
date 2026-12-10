@@ -1,0 +1,42 @@
+name: Package Moonshine Tiny Japanese model
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Moonshine Tiny JA (ONNX, quantized) from Hugging Face
+        run: |
+          set -e
+          mkdir -p models/moonshine
+          B=https://huggingface.co/onnx-community/moonshine-tiny-ja-ONNX/resolve/main
+          for f in onnx/encoder_model_quantized.onnx onnx/decoder_model_quantized.onnx config.json generation_config.json preprocessor_config.json tokenizer.json tokenizer_config.json; do
+            curl -sSL --fail -o "models/moonshine/$(basename $f)" "$B/$f"
+          done
+          curl -sSL --fail -o models/moonshine/LICENSE.txt https://huggingface.co/moonshine-ai/moonshine-tiny-ja/resolve/main/LICENSE.txt
+          ls -la models/moonshine
+      - name: Fetch onnxruntime-web (MIT) from npm
+        run: |
+          set -e
+          V=$(npm view onnxruntime-web version)
+          echo "onnxruntime-web $V"
+          curl -sSL --fail -o ort.tgz "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-$V.tgz"
+          tar -xzf ort.tgz
+          ls package/dist | head -80
+          mkdir -p models/ort
+          cp package/dist/ort.wasm.min.js models/ort/
+          cp package/dist/ort-wasm-simd-threaded.wasm models/ort/
+          cp package/dist/ort-wasm-simd-threaded.mjs models/ort/ 2>/dev/null || true
+          cp package/LICENSE models/ort/LICENSE 2>/dev/null || true
+          echo "$V" > models/ort/VERSION
+          ls -la models/ort
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add models
+          git commit -m "Add Moonshine Tiny JA model and onnxruntime-web" || echo "nothing to commit"
+          git push
