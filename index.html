@@ -944,7 +944,7 @@ rIntro();
 /* ---------- voice match (beta, phones only) ---------- */
 const VM={on:false,ctx:null,refs:{},busy:false,mute:0,item:null,cands:[],level:0};
 const voiceOK=()=>(isPhone()||/[?&]voice/.test(location.search))&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-const FS=16000,FL=400,HOP=160,NFFT=512,WARPS=[.86,.92,1,1.08,1.16];
+const FS=16000,FL=400,HOP=160,NFFT=512,WARPS=[.8,.88,1,1.12,1.24],NB=22;
 const HAM=Float32Array.from({length:FL},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(FL-1)));
 const TW={c:Float32Array.from({length:NFFT/2},(_,i)=>Math.cos(-2*Math.PI*i/NFFT)),s:Float32Array.from({length:NFFT/2},(_,i)=>Math.sin(-2*Math.PI*i/NFFT))};
 const REV=Uint16Array.from({length:NFFT},(_,i)=>{let x=i,y=0;for(let k=0;k<9;k++){y=(y<<1)|(x&1);x>>=1}return y});
@@ -952,17 +952,20 @@ function powspec(fr){const re=new Float32Array(NFFT),im=new Float32Array(NFFT);f
  for(let size=2;size<=NFFT;size<<=1){const h=size>>1,step=NFFT/size;for(let i=0;i<NFFT;i+=size)for(let j=0;j<h;j++){const k=j*step,u=i+j,v=u+h,tr=TW.c[k]*re[v]-TW.s[k]*im[v],ti=TW.s[k]*re[v]+TW.c[k]*im[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti}}
  const p=new Float32Array(NFFT/2+1);for(let i=0;i<=NFFT/2;i++)p[i]=(re[i]*re[i]+im[i]*im[i])/NFFT;return p}
 const MB={};
-function melbank(w){if(MB[w])return MB[w];const m=f=>2595*Math.log10(1+f/700),im=v=>700*(10**(v/2595)-1),nf=26,lo=m(80),hi=m(7600),pts=[];
+function melbank(w){if(MB[w])return MB[w];const m=f=>2595*Math.log10(1+f/700),im=v=>700*(10**(v/2595)-1),nf=NB,lo=m(100),hi=m(5000),pts=[];
  for(let i=0;i<nf+2;i++)pts.push(im(lo+(hi-lo)*i/(nf+1))*w*NFFT/FS);
  const fb=[];for(let i=0;i<nf;i++){const a=pts[i],b=pts[i+1],c=pts[i+2],r=new Float32Array(NFFT/2+1);for(let k=0;k<=NFFT/2;k++)r[k]=Math.max(0,Math.min((k-a)/(b-a),(c-k)/(c-b)));fb.push(r)}return MB[w]=fb}
-const DCTM=Array.from({length:12},(_,j)=>Float32Array.from({length:26},(_,n)=>Math.sqrt(2/26)*Math.cos(Math.PI*(j+1)*(2*n+1)/52)));
+const DCTM=Array.from({length:12},(_,j)=>Float32Array.from({length:NB},(_,n)=>Math.sqrt(2/NB)*Math.cos(Math.PI*(j+1)*(2*n+1)/(2*NB))));
 function frames(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),pre=new Float32Array(x.length);if(x.length)pre[0]=x[0];for(let i=1;i<x.length;i++)pre[i]=x[i]-.97*x[i-1];
  const out=[];for(let f=0;f<n;f++){const fr=new Float32Array(FL);for(let i=0;i<FL;i++)fr[i]=(pre[f*HOP+i]||0)*HAM[i];out.push(powspec(fr))}return out}
 const dot=(a,b)=>{let s=0;for(let k=0;k<a.length;k++)s+=a[k]*b[k];return s};
-function mfccFrom(P,w,noise){const fb=melbank(w),N=noise?fb.map(r=>dot(r,noise)):null;
- const C=P.map(p=>{const L=fb.map((r,i)=>{let s=dot(r,p);if(N)s=Math.max(s-2*N[i],.08*N[i]);return Math.log(s+1e-10)});return DCTM.map(row=>dot(row,L))});
- const T=C.length,mean=new Array(12).fill(0);C.forEach(c=>c.forEach((v,i)=>mean[i]+=v/T));C.forEach(c=>c.forEach((v,i)=>c[i]=v-mean[i]));
- return C.map((c,t)=>{const a=C[Math.max(0,t-1)],b=C[Math.min(T-1,t+1)],dv=t>0&&t<T-1?2:1;return Float32Array.from([...c,...c.map((_,i)=>(b[i]-a[i])/dv*2)])})}
+function mfccFrom(P,w){const fb=melbank(w);
+ // log-mel energies in dB, floored 30 dB below the loudest band/frame so faint, noisy bands can't add random detail
+ const L=P.map(p=>fb.map(r=>10*Math.log10(dot(r,p)+1e-12)));let mx=-Infinity;L.forEach(l=>l.forEach(v=>{if(v>mx)mx=v}));L.forEach(l=>l.forEach((v,i)=>l[i]=Math.max(v,mx-30)));
+ const C=L.map(l=>DCTM.map(row=>dot(row,l))),T=C.length,mean=new Array(12).fill(0),sd=new Array(12).fill(0);
+ // per-attempt mean and variance normalisation: cancels microphone colour and level differences
+ C.forEach(c=>c.forEach((v,i)=>mean[i]+=v/T));C.forEach(c=>c.forEach((v,i)=>sd[i]+=(v-mean[i])**2/T));C.forEach(c=>c.forEach((v,i)=>c[i]=(v-mean[i])/(Math.sqrt(sd[i])+1e-3)));
+ return C.map((c,t)=>{const a=C[Math.max(0,t-1)],b=C[Math.min(T-1,t+1)],dv=t>0&&t<T-1?2:1;return Float32Array.from([...c,...c.map((_,i)=>(b[i]-a[i])/dv)])})}
 function avgPow(x){const P=frames(x),o=new Float32Array(NFFT/2+1);P.forEach(p=>p.forEach((v,i)=>o[i]+=v/P.length));return o}
 function trimSig(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),e=new Float32Array(n);let mx=1e-9;for(let f=0;f<n;f++){let s=0;for(let i=0;i<FL;i++){const v=x[f*HOP+i]||0;s+=v*v}e[f]=Math.sqrt(s/FL+1e-12);mx=Math.max(mx,e[f])}
  let a=-1,b=-1;for(let f=0;f<n;f++)if(20*Math.log10(e[f]/mx+1e-9)>-35){if(a<0)a=f;b=f}return a<0?x:x.subarray(Math.max(0,a*HOP-HOP),Math.min(x.length,b*HOP+FL+HOP))}
@@ -971,7 +974,7 @@ function dtwD(A,B){const n=A.length,m=B.length;let pv=new Float64Array(m+1).fill
 async function to16k(d,sr){if(sr===FS)return d;const oc=new OfflineAudioContext(1,Math.ceil(d.length*FS/sr),FS),b=oc.createBuffer(1,d.length,sr);b.copyToChannel(d,0);const s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
 async function refFeat(k){const f=clipFile(k);if(VM.refs[f])return VM.refs[f];return VM.refs[f]=(async()=>{const r=await fetch('audio/kana/'+f+'.mp3');const oc=new OfflineAudioContext(1,FS,FS);const b=await oc.decodeAudioData(await r.arrayBuffer());
  const d=b.sampleRate===FS?b.getChannelData(0):await to16k(b.getChannelData(0),b.sampleRate);return mfccFrom(frames(trimSig(d)),1)})()}
-async function vmRank(s16,n16,cands){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),NP=n16&&n16.length>FL*2?avgPow(n16):null,F=WARPS.map(w=>mfccFrom(P,w,NP));
+async function vmRank(s16,n16,cands){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),F=WARPS.map(w=>mfccFrom(P,w));
  const out=[];for(const k of cands){const R=await refFeat(k);let best=Infinity;for(const f of F)best=Math.min(best,dtwD(f,R));out.push({k,d:best})}return out.sort((a,b)=>a.d-b.d)}
 function vmCands(it){const seen=new Set([clipFile(it.k)]),out=[it.k];for(const x of pool()){const f=clipFile(x.k);if(f&&!seen.has(f)){seen.add(f);out.push(x.k)}}return out}
 /* capture + segmentation */
