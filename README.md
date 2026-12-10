@@ -9,8 +9,12 @@ A kana trainer for relearning hiragana and katakana, then reading real words and
 
 **Progress and learners.** Progress is stored in your browser, one record per learner. On the Chart tab you can add learners, download a save file (`.json`), open one, or copy and paste a save code to move progress between devices or browsers.
 
-**Sound** uses your browser's built-in Japanese voice where one is installed (most Linux browsers have none). Speech input lives on the `voice` branch.
+**Sound.** Every kana plays a native recording (see credits below). Whole words and sentences use your browser's Japanese voice where one is installed; otherwise they are spelled out with the kana recordings. In the rhythm game you hear each kana as you hit it, and in Sound → kana mode the sound plays as the prompt. Speech input lives on the `voice` branch.
 
 ## Generating the pronunciation audio
 
 `tools/make_audio.py` creates the `audio/` folder with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). Kokoro's Japanese voices were trained on CC BY audiobook recordings (see its VOICES.md), so keep this credit with the audio: *Voices: Kokoro-82M by hexgrad; jf_gongitsune, jf_nezumi, jf_tebukuro and jm_kumo trained on CC BY audiobooks.*
+
+## Audio credits
+
+`audio/kana/*.mp3`: 104 kana recordings from the **Kana Sounds** dataset by Arsalan Anwari (https://huggingface.co/datasets/arsalan-anwari/kana-sounds). Recordings from FUN Japanese Learning (https://funjapaneselearning.com). Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Files as collected and renamed to Hepburn romaji in the Kana Keiko project (https://github.com/riosnav/kana-keiko); otherwise unmodified.

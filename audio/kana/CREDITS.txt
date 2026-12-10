@@ -1,0 +1,12 @@
+Kana recordings (104 MP3 files)
+
+Source dataset: Kana Sounds, by Arsalan Anwari
+  https://huggingface.co/datasets/arsalan-anwari/kana-sounds
+Recordings: FUN Japanese Learning (https://funjapaneselearning.com)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Copied from the Kana Keiko project (https://github.com/riosnav/kana-keiko),
+which flattened the clips into one folder and renamed nine yoon files from
+Kunrei-shiki to Hepburn (sya->sha, cya->cha, zya->ja and so on).
+No other changes.
