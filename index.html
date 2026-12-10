@@ -697,7 +697,7 @@ function dNext(){scriptUI();const P=pool();$('#dPool').textContent=P.length?`${P
  const pick=S.pref.drill==='pick',hear=S.pref.drill==='hear',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
  $('#dHint').textContent=hear?'Which sound is this kana? Listen, then tap your answer. Keys: 1–4 listen, Enter chooses.':pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
  timer('#dTb');$('#dFb').textContent='';bigAns('#dAns',null);
- if(hear){renderOpts(it,P,true);D.sel=null;if(S.pref.audio==='1')setTimeout(()=>{if(D.cur===it)$('#dAll').click()},300)}else if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}}
+ if(hear){renderOpts(it,P,true);D.sel=null}else if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}}
 function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,D.ms.length)/1000).toFixed(2):'–';
  $('#dStats').innerHTML=`Streak <strong>${D.streak}</strong> · <strong>${acc}%</strong> right this session · <strong>${avg} s</strong> average lately · <strong>${S.days[today()]||0}</strong> reps today${dayStreak()>1?` · <strong>${dayStreak()}</strong>-day run`:''}`;
  const weak=pool().filter(it=>st(it.k).n&&lvl(it.k)!=='flu').sort((a,b)=>weight(b)-weight(a)).slice(0,6);
