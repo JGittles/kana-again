@@ -67,7 +67,11 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 .lnk{background:none;border:0;color:var(--ai2);text-decoration:underline;padding:10px 4px;min-height:44px}
 .panel{display:none;padding-bottom:56px}.panel.on{display:block}
 .stage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
-@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}.tb{max-width:260px;margin:10px auto 0}}
+body.kb #drill .sq{max-width:min(260px,calc(var(--vvh,600px) - 190px));min-width:120px}
+body.kb #drill .hint,body.kb #drill .tb,body.kb #rWords>.hint,body.kb .meta,body.kb .chips{display:none}
+body.kb .top{display:none}body.kb main{padding-top:8px;padding-bottom:60vh}body.kb #drill .stage{gap:10px}body.kb #drill .bar,body.kb #read .bar{display:none}
+body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(150px,calc((var(--vvh,600px) - 190px)*.62))}
+@media(max-width:640px){#drill .hint{font-size:14px}.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}.tb{max-width:260px;margin:10px auto 0}}
 .sq{position:relative;aspect-ratio:1;width:100%;border:2px solid var(--shu);border-radius:3px;display:grid;place-items:center;background:linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat,var(--bg)}
 #dGlyph{font-size:min(200px,46vw);line-height:1}
 #dGlyph.rom{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:min(92px,22vw);background:var(--bg);padding:0 8px}
@@ -692,7 +696,7 @@ function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms
  $('#dWeak').innerHTML=weak.length?'<span class="note" style="align-self:center">Coming up more often:</span>'+weak.map(it=>`<span class="chip"><span class="k">${it.k}</span>${it.r}</span>`).join(''):''}
 function dWrong(){const it=D.cur;if(!D.miss){D.miss=true;rec(it.k,false);save();D.n++;D.streak=0;dStats()}
  mark('#batsu');const i=$('#dIn');i.classList.add('bad');bigAns('#dAns',it.r);$('#dFb').textContent='Type it to continue.';say(it.k);i.select()}
-function dRight(v){const it=D.cur,ms=performance.now()-D.t0;if(!D.miss){rec(it.k,true,ms);save();D.n++;D.ok++;D.streak++;D.ms.push(ms)}D.lock=true;
+function dRight(v){const it=D.cur,ms=performance.now()-D.t0;if(!D.miss){rec(it.k,true,ms);save();D.n++;D.ok++;D.streak++;(ms<20000&&D.ms.push(Math.min(ms,6000)))}D.lock=true;
  const i=$('#dIn');i.classList.remove('bad');i.classList.add('good');bigAns('#dAns',it.r,!D.miss);$('#dFb').innerHTML=`<span class="k">${it.k}</span> ${it.r}${D.miss?'':` · ${(ms/1000).toFixed(2)} s`}`;
  if(!D.miss){say(it.k);mark('#maru')}if(/(^|[^n])n$/.test(v)&&/[んン]$/.test(it.k))D.swallow=performance.now()+800;dStats();setTimeout(dNext,D.miss?600:230)}
 $('#dIn').addEventListener('input',e=>{const i=e.target;if(D.lock){i.value='';return}
@@ -708,7 +712,7 @@ function renderOpts(it,P){const conf=shuffle([...new Set(CONF.filter(a=>a.includ
  for(const k of shuffle(P.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
  for(const k of shuffle(ITEMS.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
  $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
-function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;D.ms.push(ms)}else D.streak=0;
+function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;(ms<20000&&D.ms.push(Math.min(ms,6000)))}else D.streak=0;
  $$('#dPick .opt').forEach(x=>{if(x.dataset.k===it.k)x.classList.add('good');else if(x===b)x.classList.add('bad')});
  bigAns('#dAns',ok?it.k+'  '+it.r:it.r,ok);const o=BYK[b.dataset.k];$('#dFb').innerHTML=ok?`<span class="k">${it.k}</span> ${it.r} · ${(ms/1000).toFixed(2)} s`:`<span class="k">${o.k}</span> is ${o.r}. <b>${it.r}</b> is <span class="k">${it.k}</span>.`;
  mark(ok?'#maru':'#batsu');dStats();setTimeout(dNext,ok?380:1600)}
@@ -905,6 +909,13 @@ $('#rGo').onclick=()=>{RT.focus=null;RT.total=32;rStart()};
 $('#rFocus').onclick=()=>{RT.focus=RT.missed;RT.total=Math.max(8,RT.missed.length*3);rStart()};
 $('#rOff').oninput=e=>{S.pref.roff=+e.target.value;$('#rOffV').textContent=(S.pref.roff>0?'+':'')+S.pref.roff+' ms';save()};
 rIntro();
+/* ---------- phone keyboard ---------- */
+{const vv=window.visualViewport;let tm=0;
+ const fit=()=>{if(!vv)return;const phone=matchMedia('(max-width:640px)').matches,open=phone&&vv.height<window.innerHeight*.78&&/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')&&['dIn','wIn'].includes(document.activeElement.id);
+  document.documentElement.style.setProperty('--vvh',Math.round(vv.height)+'px');const was=document.body.classList.contains('kb');document.body.classList.toggle('kb',open);
+  if(open){clearTimeout(tm);tm=setTimeout(()=>{const t=tab==='drill'?$('#drill .sq'):$('#wStrip');if(!t)return;const r=t.getBoundingClientRect();window.scrollBy({top:r.top-vv.offsetTop-6,behavior:was?'smooth':'auto'})},60)}};
+ if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',()=>{if(document.body.classList.contains('kb'))return;fit()})}
+ document.addEventListener('focusin',()=>setTimeout(fit,350));document.addEventListener('focusout',()=>setTimeout(fit,100))}
 /* ---------- keys ---------- */
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
  if(tab==='rhythm'){if(!inInput&&/^Arrow/.test(e.key))e.preventDefault();const typing=e.target.tagName==='TEXTAREA'||(inInput&&e.target.type!=='range');if(!typing&&!e.repeat&&metalCode(e.key.toLowerCase())){e.preventDefault();return}if(RT.on){const i=KMAP[e.key.toLowerCase()];if(i!=null){e.preventDefault();if(!e.repeat)tapAns(i,e.timeStamp)}if(e.key==='Escape')rStop(true)}else if(!typing&&konami(e.key.toLowerCase()))e.preventDefault();else if(e.key===' '&&!inInput&&!e.target.closest('button')){e.preventDefault();RT.focus=null;RT.total=32;rStart()}return}
