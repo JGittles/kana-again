@@ -1013,8 +1013,8 @@ function vmBlock(b){let s=0;for(const v of b)s+=v*v;const r=Math.sqrt(s/b.length
   if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12){vmSay('Listening… say the kana.');return}vmDone(sp,nz)}}}
 VM.log=[];
 async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
- try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}if(!VO.model){vkStatus(VO.status||'Loading the speech model…');await vkLoad();vmSay('Checking…')}const res=await vkRecognize(s16);if(VM.item!==it)return;const v=vkShow(res,s16);const rk=null;VM.log.push({target:it.k,r:it.r,rank:null,heard:v.heard,conf:v.conf,raw:res.map(r=>r.text).join(' | '),s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();return;
-  VM.log.push({target:it.k,r:it.r,rank:rk?rk.slice(0,6).map(x=>({k:x.k,r:BYK[x.k].r,d:+x.d.toFixed(3)})):null,s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();
+ try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}if(!VO.model){vkStatus(VO.status||'Loading the speech model…');await vkLoad();vmSay('Checking…')}const res=await vkRecognize(s16);const close=await vkClose(it,s16);if(VM.item!==it)return;const v=vkShow(res,s16,close);const rk=null;VM.log.push({target:it.k,r:it.r,rank:null,heard:v.heard,conf:v.conf,close,raw:res.map(r=>r.text).join(' | '),s16,n16,t:new Date().toISOString()});if(VM.log.length>200)VM.log.shift();vmSaveUI();return;
+  VM.log.push({target:it.k,r:it.r,rank:rk?rk.slice(0,6).map(x=>({k:x.k,r:BYK[x.k].r,d:+x.d.toFixed(3)})):null,s16,n16,t:new Date().toISOString()});if(VM.log.length>200)VM.log.shift();vmSaveUI();
   if(VM.item!==it)return;if(!rk){vmSay('That was too short. Try again.');return}vmShow(rk,s16)}
  catch(e){vmSay(VO.model?'Matching failed. Try again.':(VO.err||'Could not load the speech model.'))}finally{VM.busy=false}}
 function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=rk.findIndex(me),ok=pos===0||(!(VM.mine&&VM.mine[it.r])&&pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
@@ -1029,7 +1029,7 @@ function wav16(x){const n=x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,FS,true);v.setUint32(28,FS*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 function vmSaveUI(){const n=VM.log.length;$('#vmSave').hidden=!n;$('#vmSave').textContent=`Save my attempts (${n})`}
-$('#vmSave').onclick=()=>{const out={app:'kana-again-voice',v:1,ua:navigator.userAgent,sr:FS,attempts:VM.log.map(a=>({target:a.target,romaji:a.r,ranking:a.rank,time:a.t,heard:a.heard,confidence:a.conf,rawText:a.raw,wav:wav16(a.s16),noiseWav:a.n16?wav16(a.n16):null}))};
+$('#vmSave').onclick=()=>{const out={app:'kana-again-voice',v:1,ua:navigator.userAgent,sr:FS,attempts:VM.log.map(a=>({target:a.target,romaji:a.r,ranking:a.rank,time:a.t,heard:a.heard,confidence:a.conf,close:a.close,rawText:a.raw,wav:wav16(a.s16),noiseWav:a.n16?wav16(a.n16):null}))};
  const bl=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a'),d=new Date();a.href=URL.createObjectURL(bl);a.download=`kana-voice-attempts-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('#vmMic').onclick=()=>VM.on?vmStop():vmStart();
 $('#vmSkip').onclick=()=>{bigAns('#dAns',VM.item?VM.item.r:null);setTimeout(dNext,700)};
@@ -1108,14 +1108,20 @@ function vkGrammar(){if(!VO.model)return;const words=[],map={};for(const x of vm
  const g=words.join();if(g===VO.gram&&VO.rec)return;VO.gram=g;VO.map=map;words.push('[unk]');
  if(VO.rec){try{VO.rec.remove()}catch(e){}}VO.rec=new VO.model.KaldiRecognizer(FS,JSON.stringify(words));VO.rec.setWords(true);
  VO.rec.on('result',m=>{const r=m.result||{};if(r.text)VO.got.push(r);clearTimeout(VO.tm);VO.tm=setTimeout(()=>{const f=VO.res;VO.res=null;if(f)f(VO.got.splice(0))},180)})}
-function vkRecognize(s16){vkGrammar();return new Promise((res,rej)=>{VO.got=[];VO.res=res;try{VO.rec.acceptWaveformFloat(Float32Array.from(s16),FS);VO.rec.retrieveFinalResult()}catch(e){VO.res=null;rej(e)}
+const vkPad=s=>{const z=new Float32Array(s.length+8000);z.set(s,4000);return z};   // 0.25 s of silence each side helps the decoder
+function vkOnce(words,s16){return new Promise((res,rej)=>{let rec,tm,got=[],done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);try{rec.remove()}catch(e){}res(got)};
+ try{rec=new VO.model.KaldiRecognizer(FS,JSON.stringify(words));rec.setWords(true);rec.on('result',m=>{const r=m.result||{};if(r.text)got.push(r);clearTimeout(tm);tm=setTimeout(fin,180)});rec.acceptWaveformFloat(vkPad(s16),FS);rec.retrieveFinalResult()}catch(e){done=true;rej(e);return}
+ setTimeout(fin,6000)})}
+// lenient check: grammar is only the target kana plus "something else"
+function vkClose(it,s16){const h=hira(it.k),ws=VO_PARTICLE.has(h)?[kata(h)]:[h,kata(h)];return vkOnce([...ws,'[unk]'],s16).then(r=>r.some(x=>(x.result||[]).some(w=>ws.includes(w.word)))).catch(()=>false)}
+function vkRecognize(s16){vkGrammar();return new Promise((res,rej)=>{VO.got=[];VO.res=res;try{VO.rec.acceptWaveformFloat(vkPad(s16),FS);VO.rec.retrieveFinalResult()}catch(e){VO.res=null;rej(e)}
  setTimeout(()=>{if(VO.res===res){VO.res=null;res(VO.got.splice(0))}},6000)})}
-function vkShow(results,s16){const it=VM.item,words=results.flatMap(r=>r.result||[{word:r.text,conf:1}]).filter(w=>w.word&&w.word!=='[unk]');
+function vkShow(results,s16,close){const it=VM.item,words=results.flatMap(r=>r.result||[{word:r.text,conf:1}]).filter(w=>w.word&&w.word!=='[unk]');
  const first=words.find(w=>VO.map[w.word]);const heard=first?VO.map[first.word]:null,conf=first?first.conf:0;
  $('#vmRank').innerHTML=words.length?words.map(w=>`<li class="${VO.map[w.word]===it.r?'me':''}"><span class="k">${esc(w.word)}</span> ${esc(VO.map[w.word]||'?')}<i style="width:${Math.round(100*(w.conf||0))}%"></i><em>${Math.round(100*(w.conf||0))}%</em></li>`).join(''):'<li>Nothing recognised as a kana.</li>';
  const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
- if(!heard){vmSay("Didn't catch a kana. Say it again.");return {heard:null,conf:0}}
- D.n++;if(heard===it.r){D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
+ if(!heard&&!close){vmSay("Didn't catch a kana. Say it again.");return {heard:null,conf:0}}
+ D.n++;if(heard===it.r||close){D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(heard===it.r||!heard?`Heard "${it.r}". Nice.`:`Close enough for "${it.r}". It also sounded a bit like "${heard}".`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},heard===it.r||!heard?1200:2200)}
  else{D.streak=0;vmSay(`Heard "${heard}". Try again, or tap Skip.`);dStats()}return {heard,conf}}
 /* ---------- keys ---------- */
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
