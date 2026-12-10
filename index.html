@@ -642,7 +642,7 @@ try{speechSynthesis.addEventListener('voiceschanged',fillVoices)}catch(e){}
 function say(t,force){if(!force&&S.pref.audio!=='1')return;
  try{if(!window.speechSynthesis){audMsg('This browser has no speech support. Try Chrome, Edge or Safari.');return}
   const vs=jaVoices(),v=vs.find(x=>x.name===S.pref.voice)||vs[0];
-  if(speechSynthesis.getVoices().length&&!v)audMsg('No Japanese voice is installed. Add one in your system speech settings (Windows: Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content), or use Chrome, which includes one.');
+  if(speechSynthesis.getVoices().length&&!v){audMsg('No Japanese voice is installed. Add one in your system speech settings (Windows: Settings > Time & language > Speech; Mac: System Settings > Accessibility > Spoken Content), or use Chrome, which includes one.');return}
   const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=+(S.pref.rate||0.9);if(v)u.voice=v;
   u.onend=()=>{if(/^Playing/.test($('#aud').textContent))audMsg('')};u.onerror=e=>{if(e.error!=='interrupted'&&e.error!=='canceled')audMsg('Speech failed ('+(e.error||'error')+').')};
   speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){audMsg('Speech is blocked here.')}}
