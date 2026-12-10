@@ -27,33 +27,34 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 <body>
 
 <style>
-.top{background:var(--ai);color:#fff;padding-top:22px}
-.top .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;justify-content:space-between}
+.top{background:var(--ai);color:#fff;padding-top:26px;position:relative;overflow:hidden;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:30px 30px}
+.top::after{content:"かな";writing-mode:vertical-rl;white-space:nowrap;position:absolute;right:2vw;top:-24px;font:600 150px/1 "Klee One",serif;color:rgba(255,255,255,.08);pointer-events:none}
+.top .wrap{position:relative;z-index:1}
+.hanko{display:inline-grid;place-items:center;width:46px;height:46px;margin-left:12px;vertical-align:4px;background:var(--shu);color:#fff;border-radius:7px;font:600 28px/1 "Zen Old Mincho",serif;transform:rotate(-7deg);box-shadow:inset 0 0 0 3px var(--shu),inset 0 0 0 5px rgba(255,255,255,.85)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;justify-content:space-between}
 .top h1{margin:0;font-size:34px;line-height:1.05;font-weight:700}
 .top p{margin:6px 0 0;color:#c9d0f2;font-size:15px}
-.tabs{display:flex;gap:4px;margin-top:14px}
-.tabs button{background:none;border:0;color:#c9d0f2;min-height:46px;padding:0 16px;border-bottom:3px solid transparent;font-weight:500}
-.tabs button.on{color:#fff;border-bottom-color:var(--shu)}
-.prefs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:10px;font-size:14px;color:#c9d0f2}
+.tabs{display:flex;gap:6px;margin-top:4px;flex-basis:100%}
+.tabs button{background:rgba(255,255,255,.1);border:0;color:#dde2fa;min-height:46px;padding:0 20px;border-radius:12px 12px 0 0;font-weight:500;border-top:3px solid transparent}
+.tabs button.on{background:var(--bg);color:var(--ink);border-top-color:var(--shu)}
+.prefs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:#c9d0f2}
 .prefs .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}
 .prefs .seg button{color:#c9d0f2}.prefs .seg button.on{background:#fff;color:#1f2c6b}
 </style>
 <header class="top">
  <div class="wrap">
   <div>
-   <h1>Kana, again</h1>
+   <h1>Kana, again<span class="hanko" aria-hidden="true">再</span></h1>
    <p>Relearn the characters, then read real Japanese faster.</p>
-   <nav class="tabs" aria-label="Sections">
-    <button data-tab="drill">Drill</button><button data-tab="read">Read</button><button data-tab="chart">Chart</button>
-   </nav>
   </div>
   <div class="prefs">
-   <span>Lettering</span>
+   <span>Learner: <strong id="hdrWho" style="color:#fff"></strong> <a href="#chart" style="color:#c9d0f2">switch</a></span><span>Lettering</span>
    <div class="seg" data-p="font"><button data-v="pen">Pen</button><button data-v="print">Print</button><button data-v="mincho">Mincho</button></div>
    <div class="seg" data-p="audio"><button data-v="1">Sound on</button><button data-v="0">Off</button></div>
-   <select id="vSel" aria-label="Japanese voice" style="min-height:40px;max-width:200px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px"></select><button class="lnk" id="aTest" style="color:#fff">Test sound</button>
+   <select id="vSel" aria-label="Japanese voice" style="min-height:40px;max-width:200px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px"></select><span class="seg" data-p="ans" id="ansSeg" hidden><button data-v="type">Typing</button><button data-v="voice">Voice</button></span><button class="lnk" id="aTest" style="color:#fff">Test sound</button>
    <span id="aud" role="status" style="color:#ffd6cf;font-size:13px;flex-basis:100%"></span>
   </div>
+  <nav class="tabs" aria-label="Sections"><button data-tab="drill">Drill</button><button data-tab="read">Read</button><button data-tab="chart">Chart</button></nav>
  </div>
 </header>
 
@@ -66,11 +67,16 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 .lnk{background:none;border:0;color:var(--ai2);text-decoration:underline;padding:10px 4px;min-height:44px}
 .panel{display:none;padding-bottom:56px}.panel.on{display:block}
 .stage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;align-items:start}
-@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}.tb{max-width:260px;margin:10px auto 0}}
 .sq{position:relative;aspect-ratio:1;width:100%;border:2px solid var(--shu);border-radius:3px;display:grid;place-items:center;background:linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat,var(--bg)}
 #dGlyph{font-size:min(200px,46vw);line-height:1}
 #dGlyph.rom{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:min(92px,22vw);background:var(--bg);padding:0 8px}
 #dGlyph.two{font-size:min(140px,32vw)}
+.mk{position:absolute;inset:5%;width:90%;height:90%;pointer-events:none;opacity:0;fill:none;stroke:var(--shu);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.mk path{stroke-dasharray:1;stroke-dashoffset:1}
+.mk.on{animation:mkf 1.1s ease-out}.mk.on path{animation:mkd .45s ease-out forwards}
+@keyframes mkd{to{stroke-dashoffset:0}}@keyframes mkf{0%,60%{opacity:.9}100%{opacity:0}}
+.cell.flu{position:relative}.cell.flu::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;border:2px solid var(--shu)}
 .spk{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--ai2)}
 .spk svg{width:22px;height:22px}
 .tb{height:4px;background:var(--line);border-radius:2px;margin-top:10px;overflow:hidden;max-width:320px}
@@ -79,6 +85,10 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
 .hint{margin:0 0 10px;color:var(--mute);font-size:15px}
 .ans{width:100%;font-size:26px;height:64px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-family:inherit}
 .ans:focus{outline:none;border-color:var(--ai2)}.ans.bad{border-color:var(--shu)}.ans.good{border-color:var(--ai2);background:var(--le)}
+.inrow{display:flex;gap:10px}.inrow .ans{flex:1}
+.mic{flex:none;width:64px;height:64px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ai2);display:grid;place-items:center}
+.mic svg{width:26px;height:26px}.mic.on{background:var(--shu);border-color:var(--shu);color:#fff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--shu) 25%,transparent)}}
 .prev{min-height:44px;font-size:28px;margin-top:8px;color:var(--mute)}
 .fb{min-height:52px;font-size:18px;margin:6px 0 14px}.fb b{color:var(--shu)}.fb .k{font-size:24px}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -98,13 +108,13 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
  </div>
  <div class="stage">
   <div>
-   <div class="sq"><div id="dGlyph" class="k">あ</div><button class="spk" id="dSay" aria-label="Play sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
+   <div class="sq"><div id="dGlyph" class="k">あ</div><svg class="mk" id="maru" viewBox="0 0 120 120" aria-hidden="true"><path pathLength="1" id="maruP"/></svg><svg class="mk" id="batsu" viewBox="0 0 120 120" aria-hidden="true"><path pathLength="1" d="M28 92 Q60 58 96 24"/></svg><button class="spk" id="dSay" aria-label="Play sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
    <div class="tb"><i id="dTb"></i></div>
   </div>
   <div>
    <p class="hint" id="dHint">Type how it sounds</p>
    <div id="dType">
-    <input class="ans" id="dIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer in romaji" placeholder="romaji, e.g. shi">
+    <div class="inrow"><input class="ans" id="dIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer in romaji" placeholder="romaji, e.g. shi"><button class="mic" data-for="d" aria-label="Answer by speaking" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
     <div class="prev k" id="dPrev" aria-live="polite"></div>
    </div>
    <div id="dPick" class="opts" hidden></div>
@@ -144,7 +154,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
   <div class="strip" id="wStrip"></div>
   <div class="rgrid">
    <div>
-    <input class="ans" id="wIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Reading in romaji" placeholder="type the reading, Enter to reveal">
+    <div class="inrow"><input class="ans" id="wIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Reading in romaji" placeholder="type the reading, Enter to reveal"><button class="mic" data-for="w" aria-label="Answer by speaking" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
     <div class="prev k" id="wPrev"></div>
     <div class="fb" id="wFb" aria-live="polite"></div>
    </div>
@@ -196,8 +206,27 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focu
  <div class="sum" style="margin-top:10px;font-size:14px"><span><i class="sw" style="background:var(--fl)"></i>Fluent: right 3+ times in a row, under 1.6 s</span><span><i class="sw" style="background:var(--le)"></i>Getting there</span><span><i class="sw" style="background:var(--wk)"></i>Shaky</span><span><i class="sw" style="border:1px dashed var(--mute)"></i>Not seen yet</span></div>
  <div class="det" id="cDet" aria-live="polite"></div>
  <div id="cGrid"></div>
- <div class="reset"><span id="sync">Progress is saved in this browser on this device.</span> <button class="lnk" id="xCopy">Copy progress code</button><button class="lnk" id="xLoad">Load a progress code</button> <button class="lnk" id="cReset">Erase my progress</button><span id="cConf" hidden> This can't be undone. <button class="lnk" id="cYes">Erase everything</button> <button class="lnk" id="cNo">Keep it</button></span></div>
-<div id="xBox" hidden style="margin-top:10px"><textarea id="xTxt" rows="3" style="width:100%;font:14px/1.4 monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="xGo">Load</button><span class="note" id="xMsg"></span></div></div>
+<style>
+.saves{margin-top:36px;border-top:2px solid var(--ink);padding-top:18px;max-width:760px}
+.saves h3{margin:0 0 4px;font-size:20px}.saves p{margin:6px 0 12px;color:var(--mute);font-size:15px}
+.saves select,.saves input[type=text]{min-height:44px;font:inherit;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.saves label.btn{display:inline-grid;place-items:center}
+.saves textarea{width:100%;font:14px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#fMsg{min-height:24px;color:var(--ink)}
+</style>
+ <div class="saves">
+  <h3>Learners and save files</h3>
+  <p>Progress is kept in this browser, one record per learner. A save file holds one learner's progress: download it to back up or switch devices, and open it on any copy of this page.</p>
+  <div class="row"><label class="row" style="gap:8px">Learner <select id="lSel" aria-label="Current learner"></select></label><button class="lnk" id="lNew">Add a learner</button>
+   <span class="row" id="lNewBox" hidden><input type="text" id="lName" maxlength="24" placeholder="Name" aria-label="New learner's name"><button class="btn" id="lAdd">Add</button></span></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="fDown">Download save file</button><label class="btn alt" for="fUp" tabindex="0">Open save file</label><input type="file" id="fUp" accept=".json,.txt,application/json,text/plain" hidden>
+   <button class="lnk" id="xCopy">Copy save code</button><button class="lnk" id="xLoad">Paste a save code</button></div>
+  <div id="xBox" hidden style="margin-top:10px"><textarea id="xTxt" rows="3" aria-label="Save code"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="xGo">Load code</button></div></div>
+  <p id="fMsg" role="status"></p>
+  <div class="row" id="fConf" hidden><button class="btn" id="fYes">Load it anyway</button><button class="btn alt" id="fNo">Cancel</button></div>
+  <p style="margin-top:22px"><button class="lnk" id="cReset">Erase this learner's progress</button><span id="cConf" hidden> This can't be undone. <button class="lnk" id="cYes">Erase it</button> <button class="lnk" id="cNo">Keep it</button></span>
+   <button class="lnk" id="lDel">Remove this learner</button><span id="lConf" hidden> Remove them and their progress from this browser? <button class="lnk" id="lYes">Remove</button> <button class="lnk" id="lNo">Keep</button></span></p>
+ </div>
 </section>
 </main>
 
@@ -524,13 +553,16 @@ const SMALL='ゃゅょャュョぁぃぅぇぉァィゥェォ';
 function units(w){const u=[];for(let i=0;i<w.length;i++){const c=w[i],n=w[i+1];if(n&&SMALL.includes(n)&&BYK[c+n]){u.push(c+n);i++}else u.push(c)}return u}
 
 /* ---------- state ---------- */
-const DEF={k:{},set:ROWS.filter(r=>r[1]!=='yo').map(r=>'h:'+r[0]),pref:{font:'pen',audio:'1',drill:'type',read:'words',rsc:'h',only:true,csc:'h'},best:0,days:{},sent:{n:0,cps:0},t:0};
+const DEF={k:{},set:ROWS.filter(r=>r[1]!=='yo').map(r=>'h:'+r[0]),pref:{font:'pen',audio:'1',drill:'type',read:'words',rsc:'h',only:true,csc:'h',ans:'type'},best:0,days:{},sent:{n:0,cps:0},t:0};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
 function adopt(r){const s=Object.assign(fresh(),r||{});s.pref=Object.assign({},DEF.pref,(r||{}).pref);return s}
-let S=fresh();try{const l=JSON.parse(localStorage.getItem('kana-again')||'null');if(l)S=adopt(l)}catch(e){}
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let who=LS.get('kana-again-cur')||'Me',names;try{names=JSON.parse(LS.get('kana-again-names')||'null')}catch(e){}if(!Array.isArray(names)||!names.length)names=[who];if(!names.includes(who))names.push(who);
+function loadWho(){let l=null;try{l=JSON.parse(LS.get('kana-again:'+who)||(who==='Me'?LS.get('kana-again'):null)||'null')}catch(e){}return l?adopt(l):fresh()}
+let S=loadWho();
 let dbDoc=null,dbReady=false,tm=0,writing=false,again=false;
 function flush(){if(!dbReady)return;if(writing){again=true;return}writing=true;dbDoc.set({json:JSON.stringify(S)}).catch(()=>{}).finally(()=>{writing=false;if(again){again=false;flush()}})}
-function save(){S.t=Date.now();try{localStorage.setItem('kana-again',JSON.stringify(S))}catch(e){}if(dbReady){clearTimeout(tm);tm=setTimeout(flush,2000)}}
+function save(){S.t=Date.now();LS.set('kana-again:'+who,JSON.stringify(S));LS.set('kana-again-cur',who);LS.set('kana-again-names',JSON.stringify(names));if(dbReady){clearTimeout(tm);tm=setTimeout(flush,2000)}}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function dayStreak(){let n=0;const d=new Date();for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(S.days[k])n++;else if(n||k!==today())break;d.setDate(d.getDate()-1);if(n>3650)break}return n}
 const st=k=>S.k[k]||{n:0,ok:0,ms:0,st:0};
@@ -557,15 +589,34 @@ function say(t,force){if(!force&&S.pref.audio!=='1')return;
 $('#aTest').onclick=()=>{audMsg('Playing…');say('あいうえお',true)};
 /* ---------- tabs & prefs ---------- */
 let tab='drill';
-function show(t){if(!['drill','read','chart'].includes(t))t='drill';tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}
+function show(t){if(typeof stopListen==='function')stopListen();if(!['drill','read','chart'].includes(t))t='drill';tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}
 $$('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const FONTS={pen:'"Klee One"',print:'"Zen Kaku Gothic New"',mincho:'"Zen Old Mincho"'};
 function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill!=='pick'}
 $$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=g.dataset.p;if(S.pref[p]===b.dataset.v)return;S.pref[p]=b.dataset.v;save();applyPrefs();
- if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
+ if(p==='ans'){if(b.dataset.v==='voice'){tab==='drill'?listen('d'):tab==='read'&&listen('w')}else stopListen()}if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
 $('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
 
+/* ---------- speech input ---------- */
+const KJ={};'いぬ犬 ねこ猫 さかな魚 とり鳥 うま馬 くま熊 うさぎ兎 さる猿 かめ亀 へび蛇 むし虫 あめ雨 ゆき雪 そら空 うみ海 やま山 かわ川 はな花 き木 もり森 ほし星 つき月 ゆめ夢 みず水 おちゃお茶 ごはんご飯 たまご卵 にく肉 やさい野菜 くだもの果物 りんご林檎 すし寿司 とうふ豆腐 なっとう納豆 てんぷら天ぷら ぎゅうにゅう牛乳 りょうり料理 て手 あし足 め目 みみ耳 くち口 あたま頭 かお顔 いえ家 へや部屋 まど窓 いす椅子 つくえ机 ほん本 かさ傘 くつ靴 ふく服 とけい時計 でんわ電話 くるま車 でんしゃ電車 じてんしゃ自転車 ひこうき飛行機 えき駅 みせ店 がっこう学校 びょういん病院 ぎんこう銀行 こうえん公園 ゆうびんきょく郵便局 ともだち友達 せんせい先生 がくせい学生 かぞく家族 おかあさんお母さん おとうさんお父さん いもうと妹 こども子供 ひと人 なまえ名前 あさ朝 ひる昼 よる夜 きょう今日 あした明日 きのう昨日 いま今 しゅくだい宿題 べんきょう勉強 しごと仕事 にほんご日本語 えいご英語 おかねお金 でぐち出口 いりぐち入口 ちず地図 しゃしん写真 きっぷ切符 ざっし雑誌 おんがく音楽 りょこう旅行 さんぽ散歩 えんぴつ鉛筆 ひゃく百 みょうじ名字 ぬの布 いろ色 しろ白 くろ黒 おふろお風呂 れきし歴史 おおきい大きい ちいさい小さい あつい暑い さむい寒い たかい高い やすい安い おいしい美味しい たのしい楽しい あたらしい新しい ふるい古い はやい早い おもしろい面白い げんき元気 しずか静か しんぱい心配 たべる食べる のむ飲む みる見る いく行く くる来る かう買う よむ読む かく書く はなす話す きく聞く ねる寝る おきる起きる あるく歩く およぐ泳ぐ まつ待つ わかる分かる つづく続く ちょっと一寸 ひゃく100'.split(' ').forEach(x=>{const m=x.match(/^([\u3041-\u3096ー]+)(.+)$/);if(m)(KJ[m[1]]=KJ[m[1]]||[]).push(m[2])});
+'き木気 て手 め目 け毛 ひ日火 ち血地 は歯葉 こ子 と戸十 よ世四 か蚊 え絵 お尾 い胃 せ背 す酢 ほ帆 み実三 や矢八 ゆ湯 わ輪 に二 ご五 く九 し四市 ろ六'.split(' ').forEach(x=>{(KJ[x[0]]=KJ[x[0]]||[]).push(...[...x.slice(1)])});
+const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;let srec=null,srFor='';
+function heardOK(alts,k){const T=norm(k),h=hira(k);return alts.some(a=>{const n=norm(a);return n===T||(T.length<=2&&n.length<=T.length+1&&n.startsWith(T))||(KJ[h]||[]).some(j=>a===j||a.startsWith(j))})}
+function micUI(){$$('.mic').forEach(b=>b.classList.toggle('on',!!srec&&srFor===b.dataset.for))}
+function stopListen(){if(srec){const r=srec;srec=null;try{r.abort()}catch(e){}}micUI()}
+function listen(which){if(!SRc)return;stopListen();const cur=which==='d'?D.cur:W.cur;if(!cur)return;const inEl=$(which==='d'?'#dIn':'#wIn'),fb=$(which==='d'?'#dFb':'#wFb');
+ const r=new SRc();r.lang='ja-JP';r.interimResults=false;r.maxAlternatives=5;r.continuous=false;srec=r;srFor=which;
+ r.onresult=e=>{if(srec!==r)return;const alts=[...e.results[0]].map(a=>a.transcript.replace(/[\s。、！？!?.,]/g,''));
+  if(heardOK(alts,cur.k)){inEl.value=romW(cur.k);inEl.dispatchEvent(new Event('input'))}else fb.textContent='Heard "'+(alts[0]||'…')+'". Tap the mic to try again, or type it.'};
+ r.onerror=e=>{if(srec!==r)return;fb.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'The microphone is blocked. Allow it for this site in your browser settings.':e.error==='no-speech'?'Didn\'t hear anything. Tap the mic to try again.':'Speech input failed ('+e.error+').'};
+ r.onend=()=>{if(srec===r)srec=null;micUI()};
+ try{r.start();micUI()}catch(e){srec=null;micUI()}}
+function autoListen(which){if(S.pref.ans!=='voice'||!SRc)return;let n=0;const go=()=>{if((window.speechSynthesis&&speechSynthesis.speaking)&&n++<20)return setTimeout(go,150);if(tab===(which==='d'?'drill':'read'))listen(which)};setTimeout(go,250)}
+if(SRc){$$('.mic').forEach(b=>{b.hidden=false;b.onclick=()=>{if(srec&&srFor===b.dataset.for)stopListen();else listen(b.dataset.for)}});$('#ansSeg').hidden=false}
+/* ---------- marks ---------- */
+{let d='M60 60 a4 4 0 1 1 8 0 a8 8 0 1 1 -16 0 a12 12 0 1 1 24 0 a16 16 0 1 1 -32 0 a20 20 0 1 1 40 0 ';const N=10,R=44,p=i=>{const a=i/N*2*Math.PI-Math.PI/2;return[(60+R*Math.cos(a)).toFixed(1),(60+R*Math.sin(a)).toFixed(1)]};const rb=(R*Math.sin(Math.PI/N)*1.15).toFixed(1);d+='M'+p(0).join(' ');for(let i=1;i<=N;i++)d+=` A${rb} ${rb} 0 0 1 ${p(i).join(' ')}`;$('#maruP').setAttribute('d',d)}
+function mark(id){const m=$(id);m.classList.remove('on');void m.getBoundingClientRect();m.classList.add('on')}
 /* ---------- drill ---------- */
 const D={cur:null,t0:0,miss:false,recent:[],n:0,ok:0,ms:[],streak:0,lock:false,swallow:0};
 function timer(id){const i=$(id);i.classList.remove('go');void i.offsetWidth;i.classList.add('go')}
@@ -575,16 +626,16 @@ function dNext(){const P=pool();$('#dPool').textContent=P.length?`${P.length} ka
  const pick=S.pref.drill==='pick',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
  $('#dHint').textContent=pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
  timer('#dTb');$('#dFb').textContent='';
- if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill')i.focus({preventScroll:true})}}
+ if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill')i.focus({preventScroll:true});autoListen('d')}}
 function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,D.ms.length)/1000).toFixed(2):'–';
  $('#dStats').innerHTML=`Streak <strong>${D.streak}</strong> · <strong>${acc}%</strong> right this session · <strong>${avg} s</strong> average lately · <strong>${S.days[today()]||0}</strong> reps today${dayStreak()>1?` · <strong>${dayStreak()}</strong>-day run`:''}`;
  const weak=pool().filter(it=>st(it.k).n&&lvl(it.k)!=='flu').sort((a,b)=>weight(b)-weight(a)).slice(0,6);
  $('#dWeak').innerHTML=weak.length?'<span class="note" style="align-self:center">Coming up more often:</span>'+weak.map(it=>`<span class="chip"><span class="k">${it.k}</span>${it.r}</span>`).join(''):''}
 function dWrong(){const it=D.cur;if(!D.miss){D.miss=true;rec(it.k,false);save();D.n++;D.streak=0;dStats()}
- const i=$('#dIn');i.classList.add('bad');$('#dFb').innerHTML=`<span class="k">${it.k}</span> is <b>${it.r}</b>. Type it to continue.`;say(it.k);i.select()}
+ mark('#batsu');const i=$('#dIn');i.classList.add('bad');$('#dFb').innerHTML=`<span class="k">${it.k}</span> is <b>${it.r}</b>. Type it to continue.`;say(it.k);i.select()}
 function dRight(v){const it=D.cur,ms=performance.now()-D.t0;if(!D.miss){rec(it.k,true,ms);save();D.n++;D.ok++;D.streak++;D.ms.push(ms)}D.lock=true;
  const i=$('#dIn');i.classList.remove('bad');i.classList.add('good');$('#dFb').innerHTML=`<span class="k">${it.k}</span> ${it.r}${D.miss?'':` · ${(ms/1000).toFixed(2)} s`}`;
- if(!D.miss)say(it.k);if(/(^|[^n])n$/.test(v)&&/[んン]$/.test(it.k))D.swallow=performance.now()+800;dStats();setTimeout(dNext,D.miss?600:230)}
+ if(!D.miss){say(it.k);mark('#maru')}if(/(^|[^n])n$/.test(v)&&/[んン]$/.test(it.k))D.swallow=performance.now()+800;dStats();setTimeout(dNext,D.miss?600:230)}
 $('#dIn').addEventListener('input',e=>{const i=e.target;if(D.lock){i.value='';return}
  if(D.swallow&&performance.now()<D.swallow&&i.value==='n'){i.value='';D.swallow=0;return}D.swallow=0;
  const it=D.cur;if(!it)return;const v=i.value,T=norm(it.k),p=toKana(v,false);
@@ -601,7 +652,7 @@ function renderOpts(it,P){const conf=shuffle([...new Set(CONF.filter(a=>a.includ
 function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;D.ms.push(ms)}else D.streak=0;
  $$('#dPick .opt').forEach(x=>{if(x.dataset.k===it.k)x.classList.add('good');else if(x===b)x.classList.add('bad')});
  const o=BYK[b.dataset.k];$('#dFb').innerHTML=ok?`<span class="k">${it.k}</span> ${it.r} · ${(ms/1000).toFixed(2)} s`:`<span class="k">${o.k}</span> is ${o.r}. <b>${it.r}</b> is <span class="k">${it.k}</span>.`;
- dStats();setTimeout(dNext,ok?380:1600)}
+ mark(ok?'#maru':'#batsu');dStats();setTimeout(dNext,ok?380:1600)}
 $('#dPick').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)pickAns(b)});
 $('#dSay').onclick=()=>{if(D.cur)say(D.cur.k,true)};
 
@@ -612,7 +663,7 @@ function wNext(){const L=wList(),i=$('#wIn');i.value='';i.className='ans';$('#wP
  if(!L.length){W.cur=null;$('#wStrip').innerHTML='<span class="msg">No words here use only the rows you have ticked yet. Tick more rows in the Chart, or untick "Only kana I\'ve chosen".</span>';return}
  let c=L.filter(w=>!W.recent.includes(w.k));if(!c.length)c=L;const w=c[Math.floor(Math.random()*c.length)];W.recent=[w.k,...W.recent].slice(0,Math.min(15,L.length-1));
  Object.assign(W,{cur:w,miss:false,rev:false,lock:false,t0:performance.now()});
- $('#wStrip').innerHTML=[...w.k].map(ch=>`<span>${ch}</span>`).join('');if(tab==='read')i.focus({preventScroll:true})}
+ $('#wStrip').innerHTML=[...w.k].map(ch=>`<span>${ch}</span>`).join('');if(tab==='read')i.focus({preventScroll:true});autoListen('w')}
 function wMeters(){const k=W.kpm.slice(-10);$('#wNow').textContent=k.length?Math.round(k.reduce((a,b)=>a+b,0)/k.length):'–';$('#wBest').textContent=S.best?S.best:'–';$('#wCount').textContent=W.n;
  $('#wHist').innerHTML=W.hist.map(h=>`<li><span class="k">${h.k}</span>${h.m}<em${h.x?' class="x"':''}>${h.x?'missed':h.kpm+' /min'}</em></li>`).join('')}
 function blame(T,pk){const w=W.cur.k;let i=0;while(i<pk.length&&pk[i]===T[i])i++;const cells=$$('#wStrip span');if(cells[i])cells[i].classList.add('miss');
@@ -658,7 +709,7 @@ $('#cGrid').addEventListener('click',e=>{const sc=S.pref.csc,b=e.target.closest(
  if(b.dataset.all||b.dataset.none){const g=b.dataset.all||b.dataset.none,keys=ROWS.filter(r=>r[1]===g).map(r=>sc+':'+r[0]);S.set=S.set.filter(x=>!keys.includes(x));if(b.dataset.all)S.set.push(...keys);save();cRender();dNext();wNext();sNext();return}
  if(b.dataset.k){const k=b.dataset.k,s=st(k),it=BYK[k];say(k,true);$('#cDet').innerHTML=`<span class="k">${k}</span><strong>${it.r}</strong> · `+(s.n?`seen ${s.n} times, ${Math.round(s.ok/s.n*100)}% right${s.ms?`, typed in ${(s.ms/1000).toFixed(2)} s on average`:''}, ${s.st} in a row`:'not practised yet')}});
 $('#cReset').onclick=()=>{$('#cConf').hidden=false};$('#cNo').onclick=()=>{$('#cConf').hidden=true};
-$('#cYes').onclick=()=>{const keep={set:S.set,pref:S.pref};S=adopt(keep);save();flush();$('#cConf').hidden=true;D.n=D.ok=D.streak=0;D.ms=[];W.n=0;W.kpm=[];W.hist=[];SN.n=0;SN.cps=[];cRender();dStats();wMeters();sStats()};
+$('#cYes').onclick=()=>{const keep={set:S.set,pref:S.pref};S=adopt(keep);save();$('#cConf').hidden=true;resetSession();cRender();dStats();wMeters();sStats()};
 
 /* ---------- keys ---------- */
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
@@ -671,9 +722,37 @@ renderAll();show(location.hash.slice(1)||'drill');
 /* ---------- voice picker & progress transfer ---------- */
 fillVoices();setTimeout(fillVoices,800);
 $('#vSel').onchange=e=>{S.pref.voice=e.target.value;save();say('こんにちは',true)};
-$('#xCopy').onclick=async()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$('#xBox').hidden=false;$('#xTxt').value=code;$('#xTxt').select();try{await navigator.clipboard.writeText(code);$('#xMsg').textContent='Copied. Paste it into the app on your other device.'}catch(e){$('#xMsg').textContent='Select the code above and copy it.'}};
-$('#xLoad').onclick=()=>{$('#xBox').hidden=false;$('#xTxt').value='';$('#xTxt').focus();$('#xMsg').textContent='Paste a progress code, then press Load.'};
-$('#xGo').onclick=()=>{try{const r=JSON.parse(decodeURIComponent(escape(atob($('#xTxt').value.trim()))));if(!r||typeof r.k!=='object')throw 0;S=adopt(r);save();renderAll();cRender();$('#xMsg').textContent='Progress loaded.'}catch(e){$('#xMsg').textContent='That code did not work. Copy it again in full.'}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fMsg=m=>{$('#fMsg').textContent=m};
+function lRender(){$('#lSel').innerHTML=names.map(n=>`<option${n===who?' selected':''}>${esc(n)}</option>`).join('');$('#lDel').hidden=names.length<2;$('#hdrWho').textContent=who}
+function resetSession(){D.n=D.ok=D.streak=0;D.ms=[];D.recent=[];W.n=0;W.kpm=[];W.hist=[];W.recent=[];SN.n=0;SN.cps=[]}
+function switchTo(n){if(n!==who)save();who=n;if(!names.includes(n))names.push(n);S=loadWho();save();resetSession();lRender();renderAll();cRender();fillVoices()}
+$('#lSel').onchange=e=>{switchTo(e.target.value);fMsg('Now practising as '+who+'.')};
+$('#lNew').onclick=()=>{$('#lNewBox').hidden=false;$('#lName').focus()};
+$('#lAdd').onclick=()=>{const n=$('#lName').value.trim().slice(0,24);if(!n)return;if(names.includes(n)){fMsg('There is already a learner called '+n+'.');return}$('#lName').value='';$('#lNewBox').hidden=true;switchTo(n);fMsg('Added '+n+'. Their progress starts fresh.')};
+$('#lName').onkeydown=e=>{if(e.key==='Enter')$('#lAdd').click()};
+$('#lDel').onclick=()=>{$('#lConf').hidden=false};$('#lNo').onclick=()=>{$('#lConf').hidden=true};
+$('#lYes').onclick=()=>{const gone=who;LS.del('kana-again:'+gone);if(gone==='Me')LS.del('kana-again');names=names.filter(n=>n!==gone);$('#lConf').hidden=true;who=names[0];S=loadWho();save();resetSession();lRender();renderAll();cRender();fMsg('Removed '+gone+'.')};
+const pack=()=>({app:'kana-again',v:1,name:who,saved:new Date().toISOString(),data:S});
+const toCode=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+function readSave(txt){txt=txt.trim();let o=null;try{o=JSON.parse(txt)}catch(e){try{o=JSON.parse(decodeURIComponent(escape(atob(txt.replace(/\s+/g,'')))))}catch(e2){}}
+ if(o&&o.app==='kana-again'&&o.data&&typeof o.data.k==='object')return{name:String(o.name||'Me').slice(0,24),data:o.data};
+ if(o&&typeof o.k==='object')return{name:who,data:o};return null}
+let pend=null;
+function applySave(r){const n=r.name;let cur=null;try{cur=JSON.parse(LS.get('kana-again:'+n)||'null')}catch(e){}
+ if(cur&&cur.t>(r.data.t||0)&&Object.keys(cur.k||{}).length){pend=r;fMsg(`This browser already has newer progress for ${n} than that save. Loading it would replace the newer progress.`);$('#fConf').hidden=false;return}
+ doApply(r)}
+function doApply(r){if(r.name!==who)save();who=r.name;if(!names.includes(who))names.push(who);S=adopt(r.data);save();resetSession();lRender();renderAll();cRender();fillVoices();$('#fConf').hidden=true;$('#xBox').hidden=true;
+ const n=Object.values(S.k).filter(x=>x.n).length;fMsg(`Loaded ${who}'s progress: ${n} kana practised.`)}
+$('#fYes').onclick=()=>{if(pend)doApply(pend);pend=null};$('#fNo').onclick=()=>{pend=null;$('#fConf').hidden=true;fMsg('Nothing was changed.')};
+$('#fDown').onclick=()=>{save();const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const blob=new Blob([JSON.stringify(pack(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`kana-again-${who.replace(/[^\p{L}\p{N}_-]+/gu,'-')}-${stamp}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);fMsg('Save file downloaded for '+who+'.')};
+$('#fUp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=readSave(await f.text());if(!r){fMsg('That file is not a Kana, again save file.');return}applySave(r)};
+$('label[for=fUp]').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fUp').click()}};
+$('#xCopy').onclick=async()=>{save();const code=toCode(pack());$('#xBox').hidden=false;$('#xTxt').value=code;$('#xTxt').select();try{await navigator.clipboard.writeText(code);fMsg('Save code copied for '+who+'. Paste it into this page on any device.')}catch(e){fMsg('Select the code above and copy it.')}};
+$('#xLoad').onclick=()=>{$('#xBox').hidden=false;$('#xTxt').value='';$('#xTxt').focus();fMsg('Paste a save code, then press Load code.')};
+$('#xGo').onclick=()=>{const r=readSave($('#xTxt').value);if(!r){fMsg('That code did not work. Copy it again in full.');return}applySave(r)};
+lRender();
 
 }
 </script>
