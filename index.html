@@ -213,7 +213,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 #rGlyph{font-size:calc(var(--d)*.46);line-height:1}#rGlyph.two{font-size:calc(var(--d)*.33)}
 .ring{position:absolute;inset:-12px;border:5px solid var(--shu);border-radius:50%;pointer-events:none;opacity:0}
 .judge{position:absolute;left:50%;top:9%;transform:translateX(-50%);font-weight:700;font-size:clamp(15px,3.6vw,20px);white-space:nowrap;color:#2f3f8f}
-.judge.pop{animation:pop .4s ease-out}@keyframes pop{0%{transform:translateX(-50%) scale(1.6);opacity:0}35%{opacity:1}100%{transform:translateX(-50%) scale(1)}}
+.judge{opacity:0}.judge.pop{animation:pop .95s ease-out forwards}@keyframes pop{0%{transform:translateX(-50%) scale(1.6);opacity:0}15%{transform:translateX(-50%) scale(1);opacity:1}65%{opacity:1}100%{transform:translateX(-50%) scale(1);opacity:0}}
 .ropts{position:absolute;inset:0;pointer-events:none}
 .ropt{position:absolute;pointer-events:auto;width:var(--ow);height:var(--oh);border-radius:14px;backdrop-filter:blur(2px);border:2px solid color-mix(in srgb,currentColor 35%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);font-size:28px;font-weight:700;color:inherit;touch-action:manipulation}
 .ropt small{display:block;font-size:13px;opacity:.65;font-weight:500;line-height:1}
@@ -848,7 +848,7 @@ async function loadKb(k){const f=clipFile(k);if(!f||f in RT.kb)return;RT.kb[f]=n
 const callouts=()=>S.pref.audio==='1'&&S.pref.rcall!=='0';
 function kanaAt(k,t,v=1.7){if(!callouts())return;const f=clipFile(k),e=f&&RT.kb[f],c=RT.ctx;if(!e){if(t<=c.currentTime+.02)playClip(k,.9);return}
  const s=c.createBufferSource(),g=c.createGain();s.buffer=e.b;g.gain.value=v;s.connect(g);g.connect(RT.fxOut);s.start(Math.max(t,c.currentTime),e.off)}
-function showPrompt(p){RT.cur=p;p.shown=true;bigAns('#rAns',null);const g=$('#rGlyph');g.textContent=p.rev?p.it.r:p.it.k;g.className=p.rev?'rom':'k'+(p.it.k.length>1?' two':'');
+function showPrompt(p){RT.cur=p;p.shown=true;bigAns('#rAns',null);{const J=$('#rJudge');J.classList.remove('pop');J.textContent=''}const g=$('#rGlyph');g.textContent=p.rev?p.it.r:p.it.k;g.className=p.rev?'rom':'k'+(p.it.k.length>1?' two':'');
  if(p.opts)$('#rOpts').innerHTML=p.opts.map((r,i)=>`<button class="ropt p${i}${p.rev?' kana':''}" data-i="${i}" aria-label="${r}">${r}<small>${KEYS[i]}</small></button>`).join('');
  $('#rLeft').textContent=`${RT.made-RT.prompts.filter(x=>!x.shown).length} / ${RT.total}`}
 function judgeD(d){const a=Math.abs(d),w=[.07,.14];return a<w[0]?'perfect':a<w[1]?'good':d<0?'early':'late'}
@@ -894,7 +894,7 @@ async function rStart(){const P=pool();if(!P.length){$('#rRes').textContent='Tic
  const c=ac();if(c.state!=='running')await c.resume();
  Object.assign(RT,{on:true,prompts:[],cur:null,score:0,combo:0,maxc:0,tier:1,perf:0,good:0,off:0,miss:0,made:0,lastBeat:-1,recent:[],st:60/(+S.pref.rbpm||100)/4});
  if(RT.cheat){RT.combo=TIERS[4];RT.tier=5}RT.t0=RT.nextT=c.currentTime+.35;RT.step=0;RT.sting.gain.cancelScheduledValues(c.currentTime);RT.sting.gain.setValueAtTime(0,c.currentTime);setLayers();
- $('#rStart').hidden=true;$('#rScore').textContent='0';$('#rCombo').textContent='Combo 0';$('#rGlyph').textContent='ドン';$('#rGlyph').className='k two';$('#rOpts').innerHTML='';$('#rJudge').textContent='Get ready…';
+ $('#rStart').hidden=true;$('#rScore').textContent='0';$('#rCombo').textContent='Combo 0';$('#rGlyph').textContent='ドン';$('#rGlyph').className='k two';$('#rOpts').innerHTML='';{const J=$('#rJudge');J.textContent='Get ready…';J.classList.remove('pop');void J.offsetWidth;J.classList.add('pop')}
  if(callouts()){const P=RT.focus?ITEMS.filter(x=>RT.focus.includes(x.k)):pool();await Promise.race([Promise.all(P.map(x=>loadKb(x.k))),new Promise(r=>setTimeout(r,1500))]);RT.t0=RT.nextT=c.currentTime+.35;RT.step=0}RT.timer=setInterval(sched,25);sched();cancelAnimationFrame(RT.raf);frame()}
 function rStop(abort){if(!RT.on)return;RT.on=false;clearInterval(RT.timer);
  if(RT.ctx){RT.tier=1;RT.lay.forEach((g,i)=>{g.gain.cancelScheduledValues(RT.ctx.currentTime);g.gain.setTargetAtTime(i?0:1,RT.ctx.currentTime,.2)})}
