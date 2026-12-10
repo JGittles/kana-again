@@ -20,3 +20,7 @@ A kana trainer for relearning hiragana and katakana, then reading real words and
 `audio/kana/*.mp3`: 104 kana recordings from the **Kana Sounds** dataset by Arsalan Anwari (https://huggingface.co/datasets/arsalan-anwari/kana-sounds). Recordings from FUN Japanese Learning (https://funjapaneselearning.com). Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Files as collected and renamed to Hepburn romaji in the Kana Keiko project (https://github.com/riosnav/kana-keiko); otherwise unmodified.
 
 `audio/words/*.mp3`: 96 word recordings from **Japanese vocabulary pronunciation audio** by Tofugu and WaniKani (https://github.com/tofugu/japanese-vocabulary-pronunciation-audio), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Only the male Tokyo-accent recordings are used; files are unmodified apart from renaming.
+
+## Speech recognition (Say it, beta)
+
+`models/vosk-model-small-ja-0.22.tar.gz` is the small Japanese model from [Vosk](https://alphacephei.com/vosk/models) (Apache 2.0), repackaged for the browser by `.github/workflows/vosk-model.yml`. `models/vosk.js` is [vosk-browser](https://github.com/ccoreilly/vosk-browser) 0.0.8 (Apache 2.0). Recognition runs entirely on the device.

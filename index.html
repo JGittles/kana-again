@@ -707,7 +707,7 @@ function setScript(v){const rows=sc=>S.set.filter(x=>x[0]===sc).map(x=>x.slice(2
 /* ---------- drill ---------- */
 const D={cur:null,t0:0,miss:false,recent:[],n:0,ok:0,ms:[],streak:0,lock:false,swallow:0};
 function timer(id){const i=$(id);i.classList.remove('go');void i.offsetWidth;i.classList.add('go')}
-function dNext(){scriptUI();if(VM.calMode)return;let P=pool();$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
+function dNext(){scriptUI();if(VM.calMode)return;let P=pool();if(S.pref.drill==='say'){const c=P.filter(voOK);if(c.length)P=c}$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
  if(!P.length){D.cur=null;$('#dGlyph').textContent='?';$('#dHint').textContent='Tick some rows in the Chart tab to start.';return}
  const it=choose(P,D.recent);D.recent=[it.k,...D.recent].slice(0,Math.min(4,P.length-1));Object.assign(D,{cur:it,miss:false,lock:false,t0:performance.now()});
  const pick=S.pref.drill==='pick',hear=S.pref.drill==='hear',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
@@ -1084,7 +1084,10 @@ async function vkLoad(){if(VO.model)return VO.model;if(!VO.loading)VO.loading=(a
   vmSay('Loading the Japanese speech model. About 50 MB the first time, then it stays on this device…');
   await loadScript('models/vosk.js').catch(()=>loadScript(VOSK_JS));const m=await Vosk.createModel(VOSK_MODEL);VO.model=m;vkGrammar();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');return m})();
  try{return await VO.loading}catch(e){VO.loading=null;vmSay((e&&e.message)||'Could not load the speech model.');throw e}}
-function vkGrammar(){if(!VO.model)return;const words=[],map={};for(const x of vmSounds()){const h=hira(x.k);for(const w of [h,kata(h)])if(!map[w]){map[w]=x.r;words.push(w)}}
+const VO_MISSING=new Set(['びゃ','ぴゃ','ぴょ']);   // not in the model's vocabulary
+const VO_PARTICLE=new Set(['は','へ','を']);        // usually read wa / e / o as particles, so only the katakana spelling is used
+const voOK=x=>!VO_MISSING.has(hira(x.k));
+function vkGrammar(){if(!VO.model)return;const words=[],map={};for(const x of vmSounds()){if(!voOK(x))continue;const h=hira(x.k);for(const w of (VO_PARTICLE.has(h)?[kata(h)]:[h,kata(h)]))if(!map[w]){map[w]=x.r;words.push(w)}}
  const g=words.join();if(g===VO.gram&&VO.rec)return;VO.gram=g;VO.map=map;words.push('[unk]');
  if(VO.rec){try{VO.rec.remove()}catch(e){}}VO.rec=new VO.model.KaldiRecognizer(FS,JSON.stringify(words));VO.rec.setWords(true);
  VO.rec.on('result',m=>{const r=m.result||{};if(r.text)VO.got.push(r);clearTimeout(VO.tm);VO.tm=setTimeout(()=>{const f=VO.res;VO.res=null;if(f)f(VO.got.splice(0))},180)})}
