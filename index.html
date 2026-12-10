@@ -970,15 +970,23 @@ function mfccFrom(P,w){const fb=melbank(w);
  // per-attempt mean and variance normalisation: cancels microphone colour and level differences
  C.forEach(c=>c.forEach((v,i)=>mean[i]+=v/T));C.forEach(c=>c.forEach((v,i)=>sd[i]+=(v-mean[i])**2/T));C.forEach(c=>c.forEach((v,i)=>c[i]=(v-mean[i])/(Math.sqrt(sd[i])+1e-3)));
  return C.map((c,t)=>{const a=C[Math.max(0,t-1)],b=C[Math.min(T-1,t+1)],dv=t>0&&t<T-1?2:1;return Float32Array.from([...c,...c.map((_,i)=>(b[i]-a[i])/dv)])})}
+function manner(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),M=[];
+ for(let f=0;f<n;f++){const fr=new Float32Array(FL);let mu=0;for(let i=0;i<FL;i++){fr[i]=(x[f*HOP+i]||0)*HAM[i];mu+=fr[i]/FL}
+  const p=powspec(fr);let tot=1e-12,lo=0,hi=0;for(let i=0;i<p.length;i++){const v=p[i]*NFFT+1e-12;tot+=v;if(i*FS/NFFT<400)lo+=v;if(i*FS/NFFT>3000)hi+=v}
+  const w=fr.map(v=>v-mu);let a0=0;for(let i=0;i<FL;i++)a0+=w[i]*w[i];let best=-Infinity;for(let L=40;L<266;L++){let s=0;for(let i=0;i<FL-L;i++)s+=w[i]*w[i+L];if(s>best)best=s}
+  M.push([best/(a0+1e-9),Math.log10(lo/tot+1e-12),Math.log10(hi/tot+1e-12),10*Math.log10(tot)])}
+ const emax=Math.max(...M.map(m=>m[3]));M.forEach(m=>m[3]=Math.max(m[3]-emax,-40)/10);
+ for(let k=0;k<4;k++){let mu=0,sd=0;M.forEach(m=>mu+=m[k]/n);M.forEach(m=>sd+=(m[k]-mu)**2/n);sd=Math.sqrt(sd)+1e-3;M.forEach(m=>m[k]=(m[k]-mu)/sd)}return M}
+const withManner=(F,M)=>F.map((f,i)=>Float32Array.from([...f,...(M[i]||M[M.length-1])]));
 function avgPow(x){const P=frames(x),o=new Float32Array(NFFT/2+1);P.forEach(p=>p.forEach((v,i)=>o[i]+=v/P.length));return o}
 function trimSig(x){const n=Math.max(1,Math.floor((x.length-FL)/HOP)+1),e=new Float32Array(n);let mx=1e-9;for(let f=0;f<n;f++){let s=0;for(let i=0;i<FL;i++){const v=x[f*HOP+i]||0;s+=v*v}e[f]=Math.sqrt(s/FL+1e-12);mx=Math.max(mx,e[f])}
  let a=-1,b=-1;for(let f=0;f<n;f++)if(20*Math.log10(e[f]/mx+1e-9)>-35){if(a<0)a=f;b=f}return a<0?x:x.subarray(Math.max(0,a*HOP-HOP),Math.min(x.length,b*HOP+FL+HOP))}
 function dtwD(A,B){const n=A.length,m=B.length;let pv=new Float64Array(m+1).fill(Infinity),cu=new Float64Array(m+1);pv[0]=0;
- for(let i=1;i<=n;i++){cu.fill(Infinity);const a=A[i-1];for(let j=1;j<=m;j++){const b=B[j-1];let s=0;for(let k=0;k<24;k++){const d=a[k]-b[k];s+=d*d}cu[j]=Math.sqrt(s)+Math.min(pv[j],cu[j-1],pv[j-1])}[pv,cu]=[cu,pv]}return pv[m]/(n+m)}
+ for(let i=1;i<=n;i++){cu.fill(Infinity);const a=A[i-1];for(let j=1;j<=m;j++){const b=B[j-1];let s=0;for(let k=0;k<a.length;k++){const d=a[k]-b[k];s+=d*d}cu[j]=Math.sqrt(s)+Math.min(pv[j],cu[j-1],pv[j-1])}[pv,cu]=[cu,pv]}return pv[m]/(n+m)}
 async function to16k(d,sr){if(sr===FS)return d;const oc=new OfflineAudioContext(1,Math.ceil(d.length*FS/sr),FS),b=oc.createBuffer(1,d.length,sr);b.copyToChannel(d,0);const s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start();return (await oc.startRendering()).getChannelData(0)}
 async function refFeat(k){const f=clipFile(k);if(VM.refs[f])return VM.refs[f];return VM.refs[f]=(async()=>{const r=await fetch('audio/kana/'+f+'.mp3');const oc=new OfflineAudioContext(1,FS,FS);const b=await oc.decodeAudioData(await r.arrayBuffer());
- const d=b.sampleRate===FS?b.getChannelData(0):await to16k(b.getChannelData(0),b.sampleRate);return mfccFrom(frames(trimSig(d)),1)})()}
-async function vmRank(s16,n16,cands,nativeOnly){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),F=WARPS.map(w=>mfccFrom(P,w)),F1=F[WARPS.indexOf(1)];
+ const d=b.sampleRate===FS?b.getChannelData(0):await to16k(b.getChannelData(0),b.sampleRate);const t=trimSig(d);return withManner(mfccFrom(frames(t),1),manner(t))})()}
+async function vmRank(s16,n16,cands,nativeOnly){const x=trimSig(s16);if(x.length<FS*.08)return null;const P=frames(x),M=manner(x),F=WARPS.map(w=>withManner(mfccFrom(P,w),M)),F1=F[WARPS.indexOf(1)];
  const out=[];for(const k of cands){const R=await refFeat(k);let nd=Infinity,od=Infinity;for(const f of F)nd=Math.min(nd,dtwD(f,R));const mine=!nativeOnly&&VM.mine&&VM.mine[BYK[k].r];if(mine)for(const T of mine)od=Math.min(od,dtwD(F1,T));out.push({k,d:Math.min(nd,od),nd,od})}return out.sort((a,b)=>a.d-b.d)}
 function vmCands(it,native){const cal=!native&&vmCalCount(),seen=new Set([it.r]),out=[it.k];for(const x of pool()){if(clipFile(x.k)&&!seen.has(x.r)&&(!cal||VM.mine[x.r])){seen.add(x.r);out.push(x.k)}}return out}
 /* capture + segmentation */
@@ -1010,6 +1018,7 @@ async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
 function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=rk.findIndex(me),ok=pos===0||(!(VM.mine&&VM.mine[it.r])&&pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
  $('#vmRank').innerHTML=rk.slice(0,6).map(r=>`<li class="${BYK[r.k].r===it.r?'me':''}"><span class="k">${r.k}</span> ${BYK[r.k].r}<i style="width:${Math.max(4,100*(1-(r.d-top.d)/((worst-top.d)||1)))}%"></i><em>${r.d.toFixed(2)}</em></li>`).join('');
  const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
+ if(VM.mine&&VM.mine[it.r]&&rk.length>1&&rk[1].d<=top.d*1.02){vmSay('Too close to call. Say it again.');return}
  D.n++;if(ok){if(pos===0&&VM.mine&&VM.mine[it.r]&&rk.length>1&&rk[1].d>=top.d*1.08)vmAddTemplate(it.r,s16);D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
  else{D.streak=0;const h=BYK[top.k].r;vmSay(`Sounded closer to "${h}". Try again, or tap Skip.`);dStats()}}
 async function vmPreload(){const ks=vmCands({k:'あ',r:'a'},true);let n=0;const todo=ks.filter(k=>!VM.refs[clipFile(k)]);if(!todo.length)return;vmSay(`Loading the native recordings… 0/${todo.length}`);await Promise.all(todo.map(k=>refFeat(k).then(()=>{n++;if(n%8===0||n===todo.length)vmSay(n===todo.length?(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.'):`Loading the native recordings… ${n}/${todo.length}`)}).catch(()=>{})))}
@@ -1031,7 +1040,7 @@ async function vGet(n){try{const db=await vdb();return await new Promise(res=>{c
 async function vPut(n,val){try{const db=await vdb();await new Promise(res=>{const t=db.transaction('v','readwrite');t.objectStore('v').put(val,n);t.oncomplete=res;t.onerror=res})}catch(e){}}
 async function vDel(n){try{const db=await vdb();await new Promise(res=>{const t=db.transaction('v','readwrite');t.objectStore('v').delete(n);t.oncomplete=res;t.onerror=res})}catch(e){}}
 const i16toF=a=>Float32Array.from(a,v=>v/32767),fToI16=x=>Int16Array.from(x,v=>Math.round(Math.max(-1,Math.min(1,v))*32767));
-const featOf=x=>mfccFrom(frames(trimSig(x)),1);
+const featOf=x=>{const t=trimSig(x);return withManner(mfccFrom(frames(t),1),manner(t))};
 const i16b64=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const b64i16=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Int16Array(u.buffer)};
 function vmSounds(){const seen=new Set(),o=[];for(const x of pool())if(clipFile(x.k)&&!seen.has(x.r)){seen.add(x.r);o.push(x)}return o}
