@@ -1013,10 +1013,10 @@ function vmBlock(b){let s=0;for(const v of b)s+=v*v;const r=Math.sqrt(s/b.length
   if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12){vmSay('Listening… say the kana.');return}vmDone(sp,nz)}}}
 VM.log=[];
 async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;
- try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}await vkLoad();const res=await vkRecognize(s16);if(VM.item!==it)return;const v=vkShow(res,s16);const rk=null;VM.log.push({target:it.k,r:it.r,rank:null,heard:v.heard,conf:v.conf,raw:res.map(r=>r.text).join(' | '),s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();return;
+ try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}if(!VO.model){vkStatus(VO.status||'Loading the speech model…');await vkLoad();vmSay('Checking…')}const res=await vkRecognize(s16);if(VM.item!==it)return;const v=vkShow(res,s16);const rk=null;VM.log.push({target:it.k,r:it.r,rank:null,heard:v.heard,conf:v.conf,raw:res.map(r=>r.text).join(' | '),s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();return;
   VM.log.push({target:it.k,r:it.r,rank:rk?rk.slice(0,6).map(x=>({k:x.k,r:BYK[x.k].r,d:+x.d.toFixed(3)})):null,s16,n16,t:new Date().toISOString()});if(VM.log.length>40)VM.log.shift();vmSaveUI();
   if(VM.item!==it)return;if(!rk){vmSay('That was too short. Try again.');return}vmShow(rk,s16)}
- catch(e){vmSay('Matching failed. Try again.')}finally{VM.busy=false}}
+ catch(e){vmSay(VO.model?'Matching failed. Try again.':(VO.err||'Could not load the speech model.'))}finally{VM.busy=false}}
 function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=rk.findIndex(me),ok=pos===0||(!(VM.mine&&VM.mine[it.r])&&pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
  $('#vmRank').innerHTML=rk.slice(0,6).map(r=>`<li class="${BYK[r.k].r===it.r?'me':''}"><span class="k">${r.k}</span> ${BYK[r.k].r}<i style="width:${Math.max(4,100*(1-(r.d-top.d)/((worst-top.d)||1)))}%"></i><em>${r.d.toFixed(2)}</em></li>`).join('');
  const cv=$('#vmWave'),g=cv.getContext('2d'),W=cv.width=cv.clientWidth*2,H=cv.height=120;g.clearRect(0,0,W,H);g.strokeStyle=getComputedStyle(cv).color;g.beginPath();const st=Math.max(1,Math.floor(s16.length/W));for(let x=0;x<W;x++){let m=0;for(let i=0;i<st;i++)m=Math.max(m,Math.abs(s16[x*st+i]||0));g.moveTo(x,H/2-m*H/2);g.lineTo(x,H/2+m*H/2)}g.stroke();
@@ -1024,7 +1024,7 @@ function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=r
  D.n++;if(ok){if(pos===0&&VM.mine&&VM.mine[it.r]&&rk.length>1&&rk[1].d>=top.d*1.08)vmAddTemplate(it.r,s16);D.ok++;D.streak++;mark('#maru');bigAns('#dAns',it.r,true);vmSay(`Heard "${it.r}". Nice.`);VM.mute=performance.now()+1300;playClip(it.k);dStats();setTimeout(()=>{if(VM.item===it)dNext()},1200)}
  else{D.streak=0;const h=BYK[top.k].r;vmSay(`Sounded closer to "${h}". Try again, or tap Skip.`);dStats()}}
 async function vmPreload(){const ks=vmCands({k:'あ',r:'a'},true);let n=0;const todo=ks.filter(k=>!VM.refs[clipFile(k)]);if(!todo.length)return;vmSay(`Loading the native recordings… 0/${todo.length}`);await Promise.all(todo.map(k=>refFeat(k).then(()=>{n++;if(n%8===0||n===todo.length)vmSay(n===todo.length?(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.'):`Loading the native recordings… ${n}/${todo.length}`)}).catch(()=>{})))}
-function vmNew(it){VM.item=it;VM.cands=vmCands(it);vkLoad().then(vkGrammar).catch(()=>{});vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');$('#vmRank').innerHTML='';const cv=$('#vmWave');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
+function vmNew(it){VM.item=it;VM.cands=vmCands(it);vkLoad().then(vkGrammar).catch(()=>{});vmSay(VO.status||(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.'));$('#vmRank').innerHTML='';const cv=$('#vmWave');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
 function wav16(x){const n=x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,FS,true);v.setUint32(28,FS*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
@@ -1080,10 +1080,27 @@ vmLoadMine();
 const VO={model:null,rec:null,loading:null,map:{},gram:'',got:[],res:null,tm:0};
 const VOSK_JS='https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js',VOSK_MODEL='models/vosk-model-small-ja-0.22.tar.gz';
 function loadScript(u){return new Promise((res,rej)=>{if(window.Vosk)return res();const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('Could not load the speech library.'));document.head.appendChild(s)})}
+const VO_MB=b=>(b/1048576).toFixed(0);
+function vkStatus(t){VO.status=t;if(tab==='drill'&&S.pref.drill==='say')vmSay(t)}
 async function vkLoad(){if(VO.model)return VO.model;if(!VO.loading)VO.loading=(async()=>{
-  vmSay('Loading the Japanese speech model. About 50 MB the first time, then it stays on this device…');
-  await loadScript('models/vosk.js').catch(()=>loadScript(VOSK_JS));const m=await Vosk.createModel(VOSK_MODEL);VO.model=m;vkGrammar();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');return m})();
- try{return await VO.loading}catch(e){VO.loading=null;vmSay((e&&e.message)||'Could not load the speech model.');throw e}}
+  vkStatus('Loading the speech library…');
+  await loadScript('models/vosk.js?v=2').catch(()=>loadScript(VOSK_JS));
+  vkStatus('Opening the speech model…');
+  const m=await new Promise((res,rej)=>{const md=new Vosk.Model(VOSK_MODEL);let last=Date.now(),done=false,iv=0;
+    const end=()=>{done=true;clearInterval(iv)};
+    const fail=msg=>{if(done)return;end();try{md.worker.terminate()}catch(e){}rej(new Error(msg))};
+    md.on('load',d=>{if(done)return;if(d.result){end();res(md)}else fail('The speech model did not start.')});
+    md.on('error',d=>fail('Speech model error: '+(d.error||'unknown')+'. Reload to try again.'));
+    md.on('progress',d=>{last=Date.now();
+      if(d.stage==='download')vkStatus(d.total?`Downloading the speech model… ${VO_MB(d.loaded)} of ${VO_MB(d.total)} MB (first time only)`:`Downloading the speech model… ${VO_MB(d.loaded)} MB`);
+      else if(d.stage==='unpack')vkStatus('Unpacking the speech model…');
+      else if(d.stage==='save')vkStatus('Saving the speech model on this device…');
+      else if(d.stage==='cached')vkStatus('Loading the speech model from this device…');
+      else if(d.stage==='start')vkStatus('Starting the speech model…')});
+    try{md.worker.addEventListener('error',e=>fail('The speech model crashed'+(e&&e.message?': '+e.message:'')+'. This phone may be short on memory. Close other tabs and reload.'))}catch(e){}
+    iv=setInterval(()=>{if(Date.now()-last>90000)fail('The speech model stopped loading. Reload the page to try again.')},3000)});
+  VO.model=m;VO.status='';vkGrammar();vmSay(VM.on?'Listening… say the kana.':'Tap Start listening, then say the kana.');return m})();
+ try{return await VO.loading}catch(e){VO.loading=null;VO.err=(e&&e.message)||'Could not load the speech model.';VO.status='';vmSay(VO.err);throw e}}
 const VO_MISSING=new Set(['びゃ','ぴゃ','ぴょ']);   // not in the model's vocabulary
 const VO_PARTICLE=new Set(['は','へ','を']);        // usually read wa / e / o as particles, so only the katakana spelling is used
 const voOK=x=>!VO_MISSING.has(hira(x.k));
