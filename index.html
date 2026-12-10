@@ -71,7 +71,7 @@ body.kb #drill .sq{max-width:min(260px,calc(var(--vvh,600px) - 190px));min-width
 body.kb #drill .hint,body.kb #drill .tb,body.kb #rWords>.hint,body.kb .meta,body.kb .chips{display:none}
 body.kb .top{display:none}body.kb main{padding-top:8px;padding-bottom:60vh}body.kb #drill .stage{gap:10px}body.kb #drill .bar,body.kb #read .bar{display:none}
 body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(150px,calc((var(--vvh,600px) - 190px)*.62))}
-@media(max-width:640px){#drill .hint{font-size:14px}.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}.tb{max-width:260px;margin:10px auto 0}}
+@media(max-width:640px){.bar .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%}.bar .seg button{white-space:normal;line-height:1.15;padding:6px 4px;font-size:14.5px;min-height:44px}.bar .chk{width:100%}#drill .hint{font-size:14px}.stage{grid-template-columns:minmax(0,1fr)}.sq{max-width:260px;margin:0 auto}.tb{max-width:260px;margin:10px auto 0}}
 .sq{position:relative;aspect-ratio:1;width:100%;border:2px solid var(--shu);border-radius:3px;display:grid;place-items:center;background:linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat,var(--bg)}
 #dGlyph{font-size:min(200px,46vw);line-height:1}
 #dGlyph.rom{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:min(92px,22vw);background:var(--bg);padding:0 8px}
@@ -99,7 +99,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .opt{position:relative;height:104px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font:600 56px/1 var(--kf),serif}
 .opt small{position:absolute;left:10px;top:8px;font:500 13px/1 "Zen Kaku Gothic New",sans-serif;color:var(--mute)}
-.opt.snd{display:grid;place-items:center;color:var(--ai2)}.opt.snd svg{width:40px;height:40px}.opt.snd.sel{border-color:var(--ai2);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai2) 30%,transparent)}.opt.snd.play svg{transform:scale(1.18)}.opt.snd .who{position:absolute;bottom:8px;left:0;right:0;text-align:center;font:600 20px/1 var(--kf),serif;color:var(--ink)}
+.opt.snd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ai2)}.opt.snd svg{width:30px;height:30px}.opt.snd .rr{font:700 22px/1.1 'Zen Kaku Gothic New',sans-serif;color:var(--ink)}.opt.snd.sel{border-color:var(--ai2);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai2) 30%,transparent)}.opt.snd.play svg{transform:scale(1.18)}.opt.snd .who{position:absolute;top:6px;right:12px;font:600 20px/1 var(--kf),serif;color:var(--ink)}
 .opt.good{border-color:var(--ai2);background:var(--le)}.opt.bad{border-color:var(--shu);background:var(--wk)}
 .meta{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .meta strong{color:var(--ink);font-weight:500}
@@ -109,7 +109,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 <main class="wrap">
 <section id="drill" class="panel">
  <div class="bar">
-  <div class="seg" data-p="drill"><button data-v="type">Type the sound</button><button data-v="pick">Pick the kana</button><button data-v="hear">Match the sound</button></div>
+  <div class="seg" data-p="drill"><button data-v="type">Type sound</button><button data-v="pick">Pick kana</button><button data-v="hear">Match sound</button></div>
   <div class="seg" id="dScript"><button data-s="h">Hiragana</button><button data-s="k">Katakana</button><button data-s="hk">Both</button></div>
   <span class="note" id="dPool"></span>
  </div>
@@ -720,7 +720,7 @@ function renderOpts(it,P,hear){const ok=k=>k!==it.k&&BYK[k]&&BYK[k].r!==it.r;con
  const uniq=k=>!c.some(x=>BYK[x].r===BYK[k].r);
  for(const k of shuffle(P.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&ok(k)&&!c.includes(k)&&uniq(k))c.push(k);
  for(const k of shuffle(ITEMS.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&ok(k)&&!c.includes(k)&&uniq(k))c.push(k);
- $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>hear?`<button class="opt snd" data-k="${k}" aria-label="Sound ${i+1}"><small>${i+1}</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>`:`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
+ $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>hear?`<button class="opt snd" data-k="${k}" aria-label="Sound ${i+1}: ${BYK[k].r}"><small>${i+1}</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span class="rr">${BYK[k].r}</span></button>`:`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
 function hearTap(b){if(D.lock)return;const k=b.dataset.k;if(D.sel===b){pickAns(b);return}$$('#dPick .opt').forEach(x=>x.classList.toggle('sel',x===b));D.sel=b;listen1(b)}
 function listen1(b){playClip(b.dataset.k);b.classList.add('play');setTimeout(()=>b.classList.remove('play'),450)}
 function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;(ms<20000&&D.ms.push(Math.min(ms,6000)))}else D.streak=0;
