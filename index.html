@@ -99,6 +99,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .opt{position:relative;height:104px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font:600 56px/1 var(--kf),serif}
 .opt small{position:absolute;left:10px;top:8px;font:500 13px/1 "Zen Kaku Gothic New",sans-serif;color:var(--mute)}
+.opt.snd{display:grid;place-items:center;color:var(--ai2)}.opt.snd svg{width:40px;height:40px}.opt.snd.sel{border-color:var(--ai2);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai2) 30%,transparent)}.opt.snd.play svg{transform:scale(1.18)}.opt.snd .who{position:absolute;bottom:8px;left:0;right:0;text-align:center;font:600 20px/1 var(--kf),serif;color:var(--ink)}
 .opt.good{border-color:var(--ai2);background:var(--le)}.opt.bad{border-color:var(--shu);background:var(--wk)}
 .meta{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .meta strong{color:var(--ink);font-weight:500}
@@ -108,7 +109,8 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
 <main class="wrap">
 <section id="drill" class="panel">
  <div class="bar">
-  <div class="seg" data-p="drill"><button data-v="type">Type the sound</button><button data-v="pick">Pick the kana</button></div>
+  <div class="seg" data-p="drill"><button data-v="type">Type the sound</button><button data-v="pick">Pick the kana</button><button data-v="hear">Match the sound</button></div>
+  <div class="seg" id="dScript"><button data-s="h">Hiragana</button><button data-s="k">Katakana</button><button data-s="hk">Both</button></div>
   <span class="note" id="dPool"></span>
  </div>
  <div class="stage">
@@ -122,7 +124,7 @@ body.kb .strip span{width:clamp(40px,11vw,56px)}body.kb #dGlyph{font-size:min(15
     <div class="inrow"><input class="ans" id="dIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer in romaji" placeholder="romaji, e.g. shi"></div>
     <div class="prev k" id="dPrev" aria-live="polite"></div>
    </div>
-   <div id="dPick" class="opts" hidden></div>
+   <div id="dPick" class="opts" hidden></div><button class="lnk" id="dAll" hidden>Play all four</button>
    <div class="fb" id="dFb" aria-live="polite"></div>
    <div class="meta" id="dStats"></div>
    <div class="chips" id="dWeak"></div>
@@ -667,11 +669,11 @@ function say(t,force){if(!force&&S.pref.audio!=='1')return;stopAll();if(BYK[t]){
 $('#aTest').onclick=()=>{audMsg('');say('あ',true);setTimeout(()=>say('かな',true),900)};
 /* ---------- tabs & prefs ---------- */
 let tab='drill';
-function show(t){if(!['drill','read','rhythm','chart'].includes(t))t='drill';if(t!=='rhythm'&&typeof rStop==='function'&&RT.on)rStop(true);tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}
+function show(t){if(!['drill','read','rhythm','chart'].includes(t))t='drill';if(t!=='rhythm'&&typeof rStop==='function'&&RT.on)rStop(true);tab=t;$$('.panel').forEach(p=>p.classList.toggle('on',p.id===t));$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));if(t==='chart')cRender();if(!isPhone()){if(t==='drill'&&S.pref.drill==='type')$('#dIn').focus({preventScroll:true});if(t==='read'&&S.pref.read==='words')$('#wIn').focus({preventScroll:true})}}
 $$('.tabs button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.tab});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const FONTS={pen:'"Klee One"',print:'"Zen Kaku Gothic New"',mincho:'"Zen Old Mincho"'};
-function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill!=='pick'}
+function applyPrefs(){document.documentElement.style.setProperty('--kf',FONTS[S.pref.font]||FONTS.pen);$$('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',S.pref[g.dataset.p]===b.dataset.v)));$('#rOnly').checked=!!S.pref.only;$('#rWords').hidden=S.pref.read!=='words';$('#rSent').hidden=S.pref.read==='words';$('#dType').hidden=S.pref.drill!=='type';$('#dPick').hidden=S.pref.drill==='type';$('#dAll').hidden=S.pref.drill!=='hear'}
 $$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=g.dataset.p;if(S.pref[p]===b.dataset.v)return;S.pref[p]=b.dataset.v;save();applyPrefs();
  if(p==='audio'){if(RT.ctx)RT.master.gain.setTargetAtTime(S.pref.audio==='1'?.7:0,RT.ctx.currentTime,.03);if(S.pref.audio!=='1')stopAll()}if(p==='rbpm'||p==='rdir'){if(RT.on)rStop(true);rIntro()}if(p==='drill')dNext();if(p==='rsc'){wNext();sNext()}if(p==='read'){if(b.dataset.v==='words')wNext();else sNext()}if(p==='csc')cRender()}));
 $('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
@@ -680,16 +682,22 @@ $('#rOnly').onchange=e=>{S.pref.only=e.target.checked;save();wNext();sNext()};
 {let d='M60 60 a4 4 0 1 1 8 0 a8 8 0 1 1 -16 0 a12 12 0 1 1 24 0 a16 16 0 1 1 -32 0 a20 20 0 1 1 40 0 ';const N=10,R=44,p=i=>{const a=i/N*2*Math.PI-Math.PI/2;return[(60+R*Math.cos(a)).toFixed(1),(60+R*Math.sin(a)).toFixed(1)]};const rb=(R*Math.sin(Math.PI/N)*1.15).toFixed(1);d+='M'+p(0).join(' ');for(let i=1;i<=N;i++)d+=` A${rb} ${rb} 0 0 1 ${p(i).join(' ')}`;$('#maruP').setAttribute('d',d)}
 function mark(id){const m=$(id);m.classList.remove('on');void m.getBoundingClientRect();m.classList.add('on')}
 function bigAns(id,txt,ok){const e=$(id);if(txt==null){e.hidden=true;return}e.textContent=txt;e.className='ansbig'+(ok?' ok':'');e.hidden=false}
+const isPhone=()=>matchMedia('(max-width:640px)').matches;
+/* ---------- script switch ---------- */
+function scriptNow(){const h=S.set.some(x=>x[0]==='h'),k=S.set.some(x=>x[0]==='k');return h&&k?'hk':k?'k':'h'}
+function scriptUI(){const v=scriptNow();$$('#dScript button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))}
+function setScript(v){const rows=sc=>S.set.filter(x=>x[0]===sc).map(x=>x.slice(2));let base=[...new Set([...rows('h'),...rows('k')])];if(!base.length)base=ROWS.filter(r=>r[1]!=='yo').map(r=>r[0]);
+ S.set=[...(v.includes('h')?base.map(r=>'h:'+r):[]),...(v.includes('k')?base.map(r=>'k:'+r):[])];if(v==='k'&&S.pref.csc==='h')S.pref.csc='k';save();scriptUI();D.recent=[];dNext();wNext();sNext();if(tab==='chart')cRender()}
 /* ---------- drill ---------- */
 const D={cur:null,t0:0,miss:false,recent:[],n:0,ok:0,ms:[],streak:0,lock:false,swallow:0};
 function timer(id){const i=$(id);i.classList.remove('go');void i.offsetWidth;i.classList.add('go')}
-function dNext(){const P=pool();$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
+function dNext(){scriptUI();const P=pool();$('#dPool').textContent=P.length?`${P.length} kana in play · change rows in the Chart`:'';
  if(!P.length){D.cur=null;$('#dGlyph').textContent='?';$('#dHint').textContent='Tick some rows in the Chart tab to start.';return}
  const it=choose(P,D.recent);D.recent=[it.k,...D.recent].slice(0,Math.min(4,P.length-1));Object.assign(D,{cur:it,miss:false,lock:false,t0:performance.now()});
- const pick=S.pref.drill==='pick',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
- $('#dHint').textContent=pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
+ const pick=S.pref.drill==='pick',hear=S.pref.drill==='hear',g=$('#dGlyph');g.textContent=pick?it.r:it.k;g.className='k'+(pick?' rom':it.k.length>1?' two':'');
+ $('#dHint').textContent=hear?'Which sound is this kana? Tap a sound to hear it, tap it again to choose. Keys: 1–4 listen, Enter chooses.':pick?'Which kana makes this sound? Click, or press 1–4.':'Type how it sounds. Wrong? Retype it to move on; Enter reveals.';
  timer('#dTb');$('#dFb').textContent='';bigAns('#dAns',null);
- if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill')i.focus({preventScroll:true})}}
+ if(hear){renderOpts(it,P,true);D.sel=null}else if(pick){renderOpts(it,P);say(it.k)}else{const i=$('#dIn');i.value='';i.className='ans';$('#dPrev').textContent='';if(tab==='drill'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}}
 function dStats(){const acc=D.n?Math.round(D.ok/D.n*100):0,avg=D.ms.length?(D.ms.slice(-20).reduce((a,b)=>a+b,0)/Math.min(20,D.ms.length)/1000).toFixed(2):'–';
  $('#dStats').innerHTML=`Streak <strong>${D.streak}</strong> · <strong>${acc}%</strong> right this session · <strong>${avg} s</strong> average lately · <strong>${S.days[today()]||0}</strong> reps today${dayStreak()>1?` · <strong>${dayStreak()}</strong>-day run`:''}`;
  const weak=pool().filter(it=>st(it.k).n&&lvl(it.k)!=='flu').sort((a,b)=>weight(b)-weight(a)).slice(0,6);
@@ -706,17 +714,22 @@ $('#dIn').addEventListener('input',e=>{const i=e.target;if(D.lock){i.value='';re
  if(norm(toKana(v,true).k)===T){dRight(v);return}
  const pk=norm(p.k);if(pk&&!T.startsWith(pk))dWrong();else i.classList.remove('bad')});
 $('#dIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&D.cur&&!D.lock){e.preventDefault();dWrong()}});
-function renderOpts(it,P){const conf=shuffle([...new Set(CONF.filter(a=>a.includes(it.k)).flat())].filter(k=>k!==it.k&&BYK[k]));
- const sib=shuffle(ITEMS.filter(x=>x.sc===it.sc&&x.row===it.row&&x.k!==it.k).map(x=>x.k));
+function renderOpts(it,P,hear){const ok=k=>k!==it.k&&BYK[k]&&BYK[k].r!==it.r;const conf=shuffle([...new Set(CONF.filter(a=>a.includes(it.k)).flat())].filter(ok));
+ const sib=shuffle(ITEMS.filter(x=>x.sc===it.sc&&x.row===it.row&&ok(x.k)).map(x=>x.k));
  const c=conf.slice(0,2);for(const k of sib)if(c.length<3&&!c.includes(k))c.push(k);
- for(const k of shuffle(P.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
- for(const k of shuffle(ITEMS.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&k!==it.k&&!c.includes(k))c.push(k);
- $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
+ const uniq=k=>!c.some(x=>BYK[x].r===BYK[k].r);
+ for(const k of shuffle(P.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&ok(k)&&!c.includes(k)&&uniq(k))c.push(k);
+ for(const k of shuffle(ITEMS.filter(x=>x.sc===it.sc).map(x=>x.k)))if(c.length<3&&ok(k)&&!c.includes(k)&&uniq(k))c.push(k);
+ $('#dPick').innerHTML=shuffle([it.k,...c]).map((k,i)=>hear?`<button class="opt snd" data-k="${k}" aria-label="Sound ${i+1}"><small>${i+1}</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>`:`<button class="opt" data-k="${k}"><small>${i+1}</small>${k}</button>`).join('')}
+function hearTap(b){if(D.lock)return;const k=b.dataset.k;if(D.sel===b){pickAns(b);return}$$('#dPick .opt').forEach(x=>x.classList.toggle('sel',x===b));D.sel=b;listen1(b)}
+function listen1(b){playClip(b.dataset.k);b.classList.add('play');setTimeout(()=>b.classList.remove('play'),450)}
 function pickAns(b){if(D.lock||!D.cur)return;const it=D.cur,ok=b.dataset.k===it.k,ms=performance.now()-D.t0;D.lock=true;rec(it.k,ok,0);save();D.n++;if(ok){D.ok++;D.streak++;(ms<20000&&D.ms.push(Math.min(ms,6000)))}else D.streak=0;
- $$('#dPick .opt').forEach(x=>{if(x.dataset.k===it.k)x.classList.add('good');else if(x===b)x.classList.add('bad')});
+ $$('#dPick .opt').forEach(x=>{if(x.dataset.k===it.k)x.classList.add('good');else if(x===b)x.classList.add('bad');if(x.classList.contains('snd'))x.insertAdjacentHTML('beforeend',`<span class="who">${x.dataset.k}</span>`)});
  bigAns('#dAns',ok?it.k+'  '+it.r:it.r,ok);const o=BYK[b.dataset.k];$('#dFb').innerHTML=ok?`<span class="k">${it.k}</span> ${it.r} · ${(ms/1000).toFixed(2)} s`:`<span class="k">${o.k}</span> is ${o.r}. <b>${it.r}</b> is <span class="k">${it.k}</span>.`;
  mark(ok?'#maru':'#batsu');dStats();setTimeout(dNext,ok?380:1600)}
-$('#dPick').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)pickAns(b)});
+$('#dScript').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScript(b.dataset.s)});
+$('#dPick').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;if(S.pref.drill==='hear')hearTap(b);else pickAns(b)});
+$('#dAll').onclick=()=>{const bs=$$('#dPick .opt');bs.forEach((b,i)=>setTimeout(()=>{if(!D.lock)listen1(b)},i*850))};
 $('#dSay').onclick=()=>{if(D.cur)say(D.cur.k,true)};
 
 /* ---------- read: words ---------- */
@@ -726,7 +739,7 @@ function wNext(){const L=wList(),i=$('#wIn');i.value='';i.className='ans';$('#wP
  if(!L.length){W.cur=null;$('#wStrip').innerHTML='<span class="msg">No words here use only the rows you have ticked yet. Tick more rows in the Chart, or untick "Only kana I\'ve chosen".</span>';return}
  let c=L.filter(w=>!W.recent.includes(w.k));if(!c.length)c=L;const w=c[Math.floor(Math.random()*c.length)];W.recent=[w.k,...W.recent].slice(0,Math.min(15,L.length-1));
  Object.assign(W,{cur:w,miss:false,rev:false,lock:false,t0:performance.now()});
- $('#wStrip').innerHTML=[...w.k].map(ch=>`<span>${ch}</span>`).join('');if(tab==='read')i.focus({preventScroll:true})}
+ $('#wStrip').innerHTML=[...w.k].map(ch=>`<span>${ch}</span>`).join('');if(tab==='read'&&(!isPhone()||document.activeElement===i))i.focus({preventScroll:true})}
 function wMeters(){const k=W.kpm.slice(-10);$('#wNow').textContent=k.length?Math.round(k.reduce((a,b)=>a+b,0)/k.length):'–';$('#wBest').textContent=S.best?S.best:'–';$('#wCount').textContent=W.n;
  $('#wHist').innerHTML=W.hist.map(h=>`<li><span class="k">${h.k}</span>${h.m}<em${h.x?' class="x"':''}>${h.x?'missed':h.kpm+' /min'}</em></li>`).join('')}
 function blame(T,pk){const w=W.cur.k;let i=0;while(i<pk.length&&pk[i]===T[i])i++;const cells=$$('#wStrip span');if(cells[i])cells[i].classList.add('miss');
@@ -920,6 +933,7 @@ rIntro();
 document.addEventListener('keydown',e=>{const inInput=e.target.tagName==='INPUT';
  if(tab==='rhythm'){if(!inInput&&/^Arrow/.test(e.key))e.preventDefault();const typing=e.target.tagName==='TEXTAREA'||(inInput&&e.target.type!=='range');if(!typing&&!e.repeat&&metalCode(e.key.toLowerCase())){e.preventDefault();return}if(RT.on){const i=KMAP[e.key.toLowerCase()];if(i!=null){e.preventDefault();if(!e.repeat)tapAns(i,e.timeStamp)}if(e.key==='Escape')rStop(true)}else if(!typing&&konami(e.key.toLowerCase()))e.preventDefault();else if(e.key===' '&&!inInput&&!e.target.closest('button')){e.preventDefault();RT.focus=null;RT.total=32;rStart()}return}
  if(tab==='drill'&&S.pref.drill==='pick'&&/^[1-4]$/.test(e.key)){const b=$$('#dPick .opt')[+e.key-1];if(b)pickAns(b)}
+ if(tab==='drill'&&S.pref.drill==='hear'&&!inInput){if(/^[1-4]$/.test(e.key)){const b=$$('#dPick .opt')[+e.key-1];if(b&&!D.lock){$$('#dPick .opt').forEach(x=>x.classList.toggle('sel',x===b));D.sel=b;listen1(b)}}else if(e.key==='Enter'&&D.sel){e.preventDefault();pickAns(D.sel)}}
  if(tab==='read'&&S.pref.read==='sent'&&!inInput){if((e.key===' '||e.key==='Enter')&&SN.phase==='read'&&!e.target.closest('button')){e.preventDefault();sDone()}else if(SN.phase==='rate'&&(e.key==='1'||e.key==='2'))sRate(e.key==='1')}});
 
 function renderAll(){applyPrefs();dNext();dStats();wNext();wMeters();sNext()}
