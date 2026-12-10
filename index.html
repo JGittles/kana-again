@@ -1086,7 +1086,7 @@ async function vkLoad(){if(VO.model)return VO.model;if(!VO.loading)VO.loading=(a
   vkStatus('Loading the speech library…');
   await loadScript('models/vosk.js?v=2').catch(()=>loadScript(VOSK_JS));
   vkStatus('Opening the speech model…');
-  const m=await new Promise((res,rej)=>{const md=new Vosk.Model(VOSK_MODEL);let last=Date.now(),done=false,iv=0;
+  const m=await new Promise((res,rej)=>{const md=new Vosk.Model(new URL(VOSK_MODEL,location.href).href);let last=Date.now(),done=false,iv=0;
     const end=()=>{done=true;clearInterval(iv)};
     const fail=msg=>{if(done)return;end();try{md.worker.terminate()}catch(e){}rej(new Error(msg))};
     md.on('load',d=>{if(done)return;if(d.result){end();res(md)}else fail('The speech model did not start.')});
