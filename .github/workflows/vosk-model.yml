@@ -1,0 +1,32 @@
+name: Package Vosk Japanese model
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the small Japanese model (Apache 2.0, alphacephei.com) from the rhasspy mirror
+        run: |
+          curl -sSL --fail -o ja.zip "https://huggingface.co/rhasspy/vosk-models/resolve/main/ja/vosk-model-small-ja-0.22.zip"
+          unzip -q ja.zip -d unpacked
+          ls -R unpacked | head -40
+          du -sh unpacked
+      - name: Repackage as .tar.gz for vosk-browser
+        run: |
+          top=$(ls unpacked)
+          mkdir -p models
+          tar -czf models/vosk-model-small-ja-0.22.tar.gz -C unpacked "$top"
+          ls -la models
+          # keep the vocabulary list too, so the app can check which kana the model knows
+          find unpacked -name "words.txt" -exec cp {} models/vosk-model-small-ja-0.22.words.txt \; || true
+          ls -la models
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add models
+          git commit -m "Add packaged Vosk Japanese model" || echo "nothing to commit"
+          git push
