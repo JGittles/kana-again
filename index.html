@@ -999,25 +999,31 @@ async function vmStart(){if(VM.on)return;try{VM.ctx=VM.ctx||new (window.AudioCon
   VM.ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e){vmSay(e&&e.name==='NotAllowedError'?'The microphone is blocked. Allow it for this site in your browser settings.':'Could not start the microphone.');return}
  const c=VM.ctx,src=c.createMediaStreamSource(VM.ms),sp=c.createScriptProcessor(1024,1,1),z=c.createGain();z.gain.value=0;src.connect(sp);sp.connect(z);z.connect(c.destination);
- Object.assign(VM,{src,sp,sr:c.sampleRate,blk:Math.round(c.sampleRate*.01),floor:.002,state:'idle',cnt:0,pre:[],on:true});
+ Object.assign(VM,{src,sp,sr:c.sampleRate,blk:Math.round(c.sampleRate*.01),floor:.002,state:'idle',cnt:0,pre:[],on:true,warm:performance.now()+500});
  sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);for(let i=0;i<d.length;i+=VM.blk)vmBlock(Float32Array.from(d.subarray(i,Math.min(d.length,i+VM.blk))))};
  vmUI();if(!VM.calMode)vmSay('Listening… say the kana.');vmMeter()}
 function vmStop(){if(!VM.on)return;VM.on=false;try{VM.sp.disconnect();VM.src.disconnect()}catch(e){}if(VM.ms)VM.ms.getTracks().forEach(t=>t.stop());VM.ms=null;$('#vmLvl').style.width='0';vmUI();vmSay('Tap Start listening, then say the kana.')}
 function vmMeter(){if(!VM.on)return;$('#vmLvl').style.width=Math.min(100,Math.sqrt(VM.level)*260)+'%';requestAnimationFrame(vmMeter)}
 function vmBlock(b){let s=0;for(const v of b)s+=v*v;const r=Math.sqrt(s/b.length);VM.level=r;
  if(performance.now()<VM.mute||VM.busy||!VM.item||S.pref.drill!=='say'){VM.state='idle';VM.pre=[];VM.cnt=0;return}
- const on=Math.max(VM.floor*4,.005),off=Math.max(VM.floor*2.2,.0028);
+ const on=Math.max(VM.floor*4,.006),off=Math.max(VM.floor*2.2,.003);
  if(VM.state==='idle'){VM.pre.push(b);if(VM.pre.length>45)VM.pre.shift();
-  if(r<on){VM.floor=VM.floor*.97+r*.03;VM.cnt=0}else if(++VM.cnt>=3){VM.state='speech';const k=Math.min(VM.pre.length,18);VM.speech=VM.pre.slice(-k);VM.noise=VM.pre.slice(0,VM.pre.length-k);VM.quiet=0;VM.cnt=0;vmSay('Hearing you…')}}
- else{VM.speech.push(b);VM.quiet=r<off?VM.quiet+1:0;
-  if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12){vmSay('Listening… say the kana.');return}vmDone(sp,nz)}}}
+  VM.floor=r<VM.floor?VM.floor*.9+r*.1:VM.floor*.996+Math.min(r,VM.floor*6)*.004;   // tracks steady background noise, rising slowly
+  if(performance.now()<VM.warm){VM.floor=Math.min(VM.floor,r)||r;if(VM.floor<r)VM.floor=VM.floor*.8+r*.2;VM.cnt=0;return}   // learn the room noise first
+  if(r<on){VM.cnt=0}else if(++VM.cnt>=3){VM.state='speech';const k=Math.min(VM.pre.length,18);VM.speech=VM.pre.slice(-k);VM.noise=VM.pre.slice(0,VM.pre.length-k);VM.quiet=0;VM.cnt=0;VM.peak=0;VM.fl0=VM.floor;vmSay('Hearing you…')}}
+ else{VM.speech.push(b);VM.peak=Math.max(VM.peak,r);VM.quiet=r<off?VM.quiet+1:0;
+  if(VM.quiet>=25||VM.speech.length>170){VM.state='idle';VM.pre=[];const sp=VM.speech,nz=VM.noise;if(sp.length-VM.quiet<12||VM.peak<Math.max(.02,VM.fl0*16)){vmSay('Listening… say the kana.');return}vmDone(vmTrim(sp,VM.fl0),nz)}}}   // too quiet against the background: noise, not speech
+function vmClipped(sp){let pk=0,n=0,t=0;for(const b of sp)for(const v of b){const a=Math.abs(v);if(a>pk)pk=a}if(pk<.8)return false;for(const b of sp)for(const v of b){t++;if(Math.abs(v)>=pk*.995)n++}return n/t>.002}
+function vmTrim(sp,fl){const rr=sp.map(b=>{let s=0;for(const v of b)s+=v*v;return Math.sqrt(s/b.length)});const pk=Math.max(...rr),on=Math.max(fl*4,pk*.06),off=Math.max(fl*2.5,pk*.03);
+ let a=rr.findIndex(r=>r>on),e=rr.length-1;while(e>a&&rr[e]<off)e--;return sp.slice(Math.max(0,a-8),Math.min(sp.length,e+12))}
 VM.log=[];
 async function vmDone(sp,nz){VM.busy=true;vmSay('Checking…');const it=VM.item;const eng=S.pref.veng||'moon',useM=eng!=='vosk',useV=eng!=='moon';
  try{const s16=await to16k(cat(sp),VM.sr),n16=nz.length>4?await to16k(cat(nz),VM.sr):null;if(VM.calMode){await vmCalDone(s16);return}
   let mr=null,res=null,close=false;
-  if(useM){if(!MO.dec){moStatus(MO.status||'Loading the speech model…');await moLoad();vmSay('Checking…')}mr=await moRank(s16)}
-  if(useV){if(!VO.model){vkStatus(VO.status||'Loading the speech model…');await vkLoad();vmSay('Checking…')}res=await vkRecognize(s16);close=await vkClose(it,s16)}
-  if(VM.item!==it)return;const v=vkShow(res,s16,close,mr);
+  if(useM&&!MO.dec){moStatus(MO.status||'Loading the speech model…');await moLoad();vmSay('Checking…')}
+  if(useV&&!VO.model){vkStatus(VO.status||'Loading the speech model…');await vkLoad();vmSay('Checking…')}
+  const vp=useV?vkRecognize(s16).then(async r=>{res=r;close=await vkClose(it,s16)}):null;if(useM)mr=await moRank(s16);if(vp)await vp;
+  if(VM.item!==it)return;const v=vkShow(res,s16,close,mr);if(vmClipped(sp))vmSay($('#vmMsg').textContent+' Your mic is clipping: move back a little or turn its input volume down.');
   VM.log.push({target:it.k,r:it.r,rank:null,engine:eng,moon:mr?mr.slice(0,6).map(a=>({r:a.r,k:a.k,p:+a.pr.toFixed(3)})):null,heard:v.heard,conf:v.conf,close,raw:res?res.map(r=>r.text).join(' | '):null,s16,n16,t:new Date().toISOString()});if(VM.log.length>200)VM.log.shift();vmSaveUI()}
  catch(e){vmSay((useM&&!MO.dec)?(MO.err||'Could not load the speech model.'):(useV&&!VO.model)?(VO.err||'Could not load the speech model.'):'Matching failed. Try again.');console.error(e)}finally{VM.busy=false}}
 function vmShow(rk,s16){const it=VM.item,top=rk[0],me=f=>BYK[f.k].r===it.r,pos=rk.findIndex(me),ok=pos===0||(!(VM.mine&&VM.mine[it.r])&&pos===1&&rk[1].d<=top.d*1.05),worst=rk[Math.min(rk.length-1,7)].d;
@@ -1107,16 +1113,19 @@ function loadScript2(u,g){return new Promise((res,rej)=>{if(window[g])return res
 async function moStep(seqs,h,E){const B=seqs.length,L=seqs[0].length,ids=new BigInt64Array(B*L);seqs.forEach((q,b)=>q.forEach((t,j)=>ids[b*L+j]=BigInt(t)));
  const hh=new Float32Array(B*E*288);for(let b=0;b<B;b++)hh.set(h,b*E*288);
  const out=await MO.dec.run({input_ids:new ort.Tensor('int64',ids,[B,L]),encoder_hidden_states:new ort.Tensor('float32',hh,[B,E,288])});
- const lg=out.logits.data,Vn=out.logits.dims[2];
- return seqs.map((q,b)=>{const o=(b*L+L-1)*Vn;let m=-1e30;for(let v=0;v<Vn;v++)if(lg[o+v]>m)m=lg[o+v];let z=0;for(let v=0;v<Vn;v++)z+=Math.exp(lg[o+v]-m);const lse=m+Math.log(z);return t=>lg[o+t]-lse})}
-async function moBatch(seqs,h,E){const by={},res=new Map();seqs.forEach(q=>{(by[q.length]=by[q.length]||[]).push(q)});
- for(const g of Object.values(by))for(let i=0;i<g.length;i+=24){const ch=g.slice(i,i+24),f=await moStep(ch,h,E);ch.forEach((q,j)=>res.set(q.join(),f[j]))}return res}
+ const lg=out.logits.data,Vn=out.logits.dims[2],res=[];
+ seqs.forEach((q,b)=>{for(let j=0;j<L;j++){const o=(b*L+j)*Vn;let lse=null;
+  res.push([q.slice(0,j+1).join(),t=>{if(lse===null){let m=-1e30;for(let v=0;v<Vn;v++)if(lg[o+v]>m)m=lg[o+v];let z=0;for(let v=0;v<Vn;v++)z+=Math.exp(lg[o+v]-m);lse=m+Math.log(z)}return lg[o+t]-lse}])}});return res}
+// run only sequences that aren't a prefix of another; every position gives a next-token distribution
+async function moBatch(seqs,h,E){const keys=new Set(seqs.map(q=>q.join()));const mx=seqs.filter(q=>!seqs.some(o=>o.length>q.length&&o.slice(0,q.length).join()===q.join()));
+ const uniq=[...new Map(mx.map(q=>[q.join(),q])).values()],by={},res=new Map();uniq.forEach(q=>{(by[q.length]=by[q.length]||[]).push(q)});
+ for(const g of Object.values(by))for(let i=0;i<g.length;i+=32){for(const [k,f] of await moStep(g.slice(i,i+32),h,E))if(!res.has(k))res.set(k,f)}return res}
 async function moRank(s16){const x=new Float32Array(s16.length+8000);x.set(s16,4000);
  const eo=await MO.enc.run({input_values:new ort.Tensor('float32',x,[1,x.length])}),h=eo.last_hidden_state.data,E=eo.last_hidden_state.dims[1];
  const seqs=MOON.t.map(t=>[1,...t]),ctx=new Map();seqs.forEach(q=>{for(let j=1;j<q.length;j++){const c=q.slice(0,j);ctx.set(c.join(),c)}});
  const lp=await moBatch([...ctx.values()],h,E);
  const p=seqs.map(q=>{let a=0;for(let j=1;j<q.length;j++)a+=lp.get(q.slice(0,j).join())(q[j]);return a});
- const top=p.map((v,i)=>[v-MOON.pm[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,12).map(a=>a[1]);
+ const top=p.map((v,i)=>[v-MOON.pm[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,8).map(a=>a[1]);
  const tl=await moBatch(top.map(i=>seqs[i]),h,E),best={};
  top.forEach(i=>{const f=tl.get(seqs[i].join());let m=-1e30;const ts=MOON.term.map(t=>f(t));ts.forEach(v=>m=Math.max(m,v));const t=m+Math.log(ts.reduce((a,v)=>a+Math.exp(v-m),0));
   const sc=p[i]+t-MOON.pt[i],r=MOON.r[i];if(!best[r]||sc>best[r].s)best[r]={r,s:sc,k:MOON.w[i]}});
