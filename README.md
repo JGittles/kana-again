@@ -24,3 +24,5 @@ A kana trainer for relearning hiragana and katakana, then reading real words and
 ## Speech recognition (Say it, beta)
 
 `models/vosk-model-small-ja-0.22.tar.gz` is the small Japanese model from [Vosk](https://alphacephei.com/vosk/models) (Apache 2.0), repackaged for the browser by `.github/workflows/vosk-model.yml`. `models/vosk.js` is [vosk-browser](https://github.com/ccoreilly/vosk-browser) 0.0.8 (Apache 2.0). Recognition runs entirely on the device.
+
+The default engine is **Powered by Moonshine AI**: `models/moonshine/` holds the quantized ONNX export of [Moonshine Tiny JA](https://huggingface.co/moonshine-ai/moonshine-tiny-ja), licensed under the Moonshine AI Community License (see `models/moonshine/LICENSE.txt` and `NOTICE.txt`). It runs with [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT, `models/ort/`). Both are fetched by `.github/workflows/moonshine-model.yml`. Rather than transcribing freely, the app scores how likely each kana is to be what you said, and accepts your answer when the target is in the top two.
