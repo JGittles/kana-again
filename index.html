@@ -680,7 +680,8 @@ function spell(t){const tok=++seqTok,us=units(hira(t.split(' ').map(w=>w==='は'
   const a=playClip(u);if(!a){next();return}const d=isFinite(a.duration)&&a.duration?a.duration:.55;setTimeout(()=>{if(tok===seqTok)next()},Math.max(230,d*1000*.72))};next();
 }
 const WREC=new Set(["3042-3055", "3042-3057", "3042-305f-307e", "3042-305f-3089-3057-3044", "3042-3064-3044", "3042-3081", "3042-308b-304f", "3044-3048", "3044-304f", "3044-306c", "3044-307e", "3044-3082-3046-3068", "3044-308a-3050-3061", "3044-308d", "3046-307e", "3046-307f", "3048-3044-3054", "3048-304d", "304a-304a-304d-3044", "304a-304b-3042-3055-3093", "304a-304b-306d", "304a-304d-308b", "304a-3061-3083", "304a-3068-3046-3055-3093", "304a-3088-3050", "304a-3093-304c-304f", "304b-3046", "304b-304a", "304b-305e-304f", "304b-308f", "304c-304f-305b-3044", "304c-3063-3053-3046", "304d", "304d-304f", "304d-306e-3046", "304d-3087-3046", "304e-3093-3053-3046", "304f-3061", "304f-308b", "304f-308b-307e", "3052-3093-304d", "3054-306f-3093", "3055-304b-306a", "3055-3080-3044", "3057-3054-3068", "3057-3085-304f-3060-3044", "3057-308d", "3058-3066-3093-3057-3083", "305b-3093-305b-3044", "305d-3089", "305f-304b-3044", "305f-306e-3057-3044", "305f-3079-308b", "3061-3044-3055-3044", "3061-305a", "3064-304d", "3066", "3067-3050-3061", "3067-3093-3057-3083", "3067-3093-308f", "3068-3051-3044", "3068-308a", "306a-307e-3048", "306b-304f", "306b-307b-3093-3054", "306d-3053", "306e-3080", "306f-306a", "306f-306a-3059", "306f-3084-3044", "3072-3068", "3072-308b", "3073-3087-3046-3044-3093", "3075-304f", "3075-308b-3044", "3078-3084", "3079-3093-304d-3087-3046", "307b-3057", "307b-3093", "307e-3064", "307f-305a", "307f-305b", "307f-307f", "307f-3087-3046-3058", "307f-308b", "3080-3057", "3081", "3082-308a", "3084-3059-3044", "3084-307e", "3086-304d", "3088-3080", "3088-308b", "308a-3087-3046-308a", "308a-3087-3053-3046", "308f-304b-308b"]);const WCL={};
-function playWord(t){const k=[...t].map(c=>c.codePointAt(0).toString(16)).join('-');if(!WREC.has(k))return false;const a=WCL[k]||(WCL[k]=new Audio('audio/words/'+k+'.mp3'));try{a.currentTime=0;const pr=a.play();if(pr)pr.catch(()=>{})}catch(e){return false}return true}
+const wKey=t=>[...hira(t)].map(c=>c.codePointAt(0).toString(16)).join('-');
+function playWord(t){const k=wKey(t);if(!WREC.has(k))return false;const a=WCL[k]||(WCL[k]=new Audio('audio/words/'+k+'.mp3'));try{a.currentTime=0;const pr=a.play();if(pr)pr.catch(()=>{})}catch(e){return false}return true}
 function say(t,force){if(!force&&S.pref.audio!=='1')return;stopAll();if(BYK[t]){playClip(t);return}if(playWord(t))return;if(speakJa(t))return;spell(t)}
 $('#aTest').onclick=()=>{audMsg('');say('あ',true);setTimeout(()=>say('かな',true),900)};
 /* ---------- tabs & prefs ---------- */
@@ -750,7 +751,9 @@ $('#dSay').onclick=()=>{if(D.cur)say(D.cur.k,true)};
 
 /* ---------- read: words ---------- */
 const W={cur:null,t0:0,miss:false,rev:false,recent:[],n:0,kpm:[],lock:false,hist:[]};
-function wList(){const sc=S.pref.rsc;let L=sc==='h'?HW:sc==='k'?KW:HW.concat(KW);return S.pref.only?L.filter(w=>canRead(w.k)):L}
+// only words with a native recording for now; katakana practice uses the same words written in katakana
+let WL=null;function wLists(){if(!WL){const h=HW.filter(w=>WREC.has(wKey(w.k)));WL={h,k:h.map(w=>Object.assign({},w,{k:kata(w.k)}))}}return WL}
+function wList(){const sc=S.pref.rsc,WS=wLists();let L=sc==='h'?WS.h:sc==='k'?WS.k:WS.h.concat(WS.k);return S.pref.only?L.filter(w=>canRead(w.k)):L}
 function wNext(){const L=wList(),i=$('#wIn');i.value='';i.className='ans';$('#wPrev').textContent='';$('#wFb').textContent='';$('#wAns').textContent='';$('#wAns').className='wans';
  if(!L.length){W.cur=null;$('#wStrip').innerHTML='<span class="msg">No words here use only the rows you have ticked yet. Tick more rows in the Chart, or untick "Only kana I\'ve chosen".</span>';return}
  let c=L.filter(w=>!W.recent.includes(w.k));if(!c.length)c=L;const w=c[Math.floor(Math.random()*c.length)];W.recent=[w.k,...W.recent].slice(0,Math.min(15,L.length-1));
